@@ -1,0 +1,552 @@
+"""Vẽ ảnh dashboard cho Kindle Paperwhite 4 (PNG xám 1072x1448).
+
+Biến môi trường:
+  CAL_ICS_URLS       link iCal bí mật của Google Calendar (nhiều link cách nhau bằng dấu phẩy)
+  SUPABASE_URL       https://xxxx.supabase.co
+  SUPABASE_KEY       publishable key (sb_publishable_…, giống VITE_SUPABASE_PUBLISHABLE_KEY của Grinder Shop)
+  KINDLE_TOKEN       token Kindle (Grinder Shop → Menu → Quầy cà phê → Tạo token Kindle)
+  LAT, LON           vị trí (mặc định Hà Nội)
+  MODE               ép chế độ: thuong | ban_hang (để thử)
+  SAMPLE=1           dữ liệu mẫu, không gọi mạng
+"""
+import json
+import os
+import urllib.request
+from datetime import date, datetime, timedelta, timezone
+
+from PIL import Image, ImageDraw, ImageFont
+
+from lunar import can_chi_year, day_can_chi, gio_hoang_dao, solar_to_lunar
+
+VN = timezone(timedelta(hours=7))
+W = int(os.getenv("KINDLE_W", 1072))
+H = int(os.getenv("KINDLE_H", 1448))
+S = W / 1072
+LAT = os.getenv("LAT", "21.0285")
+LON = os.getenv("LON", "105.8542")
+SAMPLE = os.getenv("SAMPLE") == "1"
+OUT = os.getenv("OUT", "public/dashboard.png")
+HERE = os.path.dirname(os.path.abspath(__file__))
+HORIZON_DAYS = 90
+NOW = datetime.now(VN)
+if os.getenv("FAKE_NOW"):
+    NOW = datetime.fromisoformat(os.getenv("FAKE_NOW")).replace(tzinfo=VN)
+TODAY = NOW.date()
+
+_fc = {}
+
+
+def font(size, bold=False):
+    k = (size, bold)
+    if k not in _fc:
+        name = "DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf"
+        _fc[k] = ImageFont.load_default()
+        for d in (os.path.join(HERE, "fonts"), "/usr/share/fonts/truetype/dejavu"):
+            if os.path.exists(os.path.join(d, name)):
+                _fc[k] = ImageFont.truetype(os.path.join(d, name), int(size * S))
+                break
+    return _fc[k]
+
+
+def http(url, data=None, headers=None):
+    h = {"User-Agent": "kindle-dashboard", **(headers or {})}
+    req = urllib.request.Request(url, data=data, headers=h)
+    with urllib.request.urlopen(req, timeout=25) as r:
+        return r.read()
+
+
+def safe(fn, default=None):
+    try:
+        return fn()
+    except Exception as e:
+        print(f"[warn] {fn.__name__}: {e}")
+        return default
+
+
+# ======================= DỮ LIỆU =======================
+WMO = {0: "Trời quang", 1: "Ít mây", 2: "Có mây", 3: "Nhiều mây", 45: "Sương mù", 48: "Sương mù",
+       51: "Mưa phùn", 53: "Mưa phùn", 55: "Mưa phùn", 61: "Mưa nhỏ", 63: "Mưa vừa", 65: "Mưa to",
+       80: "Mưa rào nhẹ", 81: "Mưa rào", 82: "Mưa rào to", 95: "Dông", 96: "Dông", 99: "Dông"}
+
+
+def weather():
+    if SAMPLE:
+        probs = {(d, h): (70 if (d == TODAY and 17 <= h <= 20) else 10)
+                 for d in (TODAY, TODAY + timedelta(days=1)) for h in range(24)}
+        return {"temp": 19, "code": 3, "probs": probs, "sunrise": "06:24", "sunset": "17:16"}
+    u = (f"https://api.open-meteo.com/v1/forecast?latitude={LAT}&longitude={LON}"
+         "&current=temperature_2m,weather_code&hourly=precipitation_probability"
+         "&daily=sunrise,sunset&timezone=Asia%2FBangkok&forecast_days=3")
+    j = json.loads(http(u))
+    probs = {}
+    for t, p in zip(j["hourly"]["time"], j["hourly"]["precipitation_probability"]):
+        dt = datetime.fromisoformat(t)
+        probs[(dt.date(), dt.hour)] = p or 0
+    return {"temp": round(j["current"]["temperature_2m"]), "code": j["current"]["weather_code"],
+            "probs": probs, "sunrise": j["daily"]["sunrise"][0][-5:], "sunset": j["daily"]["sunset"][0][-5:]}
+
+
+def aqi():
+    if SAMPLE:
+        return 156
+    u = (f"https://air-quality-api.open-meteo.com/v1/air-quality?latitude={LAT}&longitude={LON}"
+         "&current=us_aqi&timezone=Asia%2FBangkok")
+    return round(json.loads(http(u))["current"]["us_aqi"])
+
+
+def aqi_label(v):
+    for lim, t in [(50, "Tốt"), (100, "TB"), (150, "Kém"), (200, "Xấu"), (300, "Rất xấu")]:
+        if v <= lim:
+            return t
+    return "Nguy hại"
+
+
+def events():
+    if SAMPLE:
+        return [(TODAY, "19:00", "Đánh pick sân Mỹ Đình"),
+                (TODAY + timedelta(days=2), "09:30", "Hẹn cà phê anh Tuấn"),
+                (TODAY + timedelta(days=12), None, "Giỗ ông nội"),
+                (TODAY + timedelta(days=21), None, "Giáng sinh"),
+                (TODAY + timedelta(days=28), None, "Tết Dương lịch"),
+                (TODAY + timedelta(days=63), None, "Giao thừa"),
+                (TODAY + timedelta(days=64), None, "Tết Nguyên Đán (mùng 1)")]
+    import icalendar
+    import recurring_ical_events
+    out = []
+    for url in [u.strip() for u in os.getenv("CAL_ICS_URLS", "").replace("\n", ",").split(",") if u.strip()]:
+        try:
+            cal = icalendar.Calendar.from_ical(http(url))
+            for ev in recurring_ical_events.of(cal).between(TODAY, TODAY + timedelta(days=HORIZON_DAYS)):
+                st = ev["DTSTART"].dt
+                title = str(ev.get("SUMMARY", "")).strip()
+                if isinstance(st, datetime):
+                    st = st.astimezone(VN) if st.tzinfo else st.replace(tzinfo=VN)
+                    if st < NOW - timedelta(hours=2):
+                        continue
+                    out.append((st.date(), st.strftime("%H:%M"), title))
+                else:
+                    out.append((st, None, title))
+        except Exception as e:
+            print(f"[warn] lịch: {e}")
+    seen, uniq = set(), []
+    for e in sorted(out, key=lambda x: (x[0], x[1] or "")):
+        if e[2].lower() not in seen:  # lịch lặp (pick…) chỉ giữ lần gần nhất
+            seen.add(e[2].lower())
+            uniq.append(e)
+    return uniq
+
+
+def snapshot():
+    if SAMPLE:
+        with open(os.path.join(HERE, "sample_snapshot.json"), encoding="utf-8") as f:
+            return json.load(f)
+    url, key, tok = os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_KEY"), os.getenv("KINDLE_TOKEN")
+    if not (url and key and tok):
+        return {}
+    body = json.dumps({"p_token": tok}).encode()
+    # Key publishable (sb_publishable_…) chỉ gửi ở header apikey - không đặt vào Authorization.
+    return json.loads(http(f"{url.rstrip('/')}/rest/v1/rpc/kindle_snapshot", data=body,
+                           headers={"apikey": key, "Content-Type": "application/json"}))
+
+
+# ======================= TIỆN ÍCH VẼ =======================
+THU = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"]
+THU_NGAN = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
+BLACK, DARK, MID, LIGHT, PALE = 0, 40, 90, 150, 215
+
+
+def money(v):
+    """4.800.000 -> 4,8tr ; 824.000 -> 824k"""
+    if v is None:
+        return "—"
+    v = float(v)
+    sign = "−" if v < 0 else ""
+    v = abs(v)
+    if v >= 1e9:
+        s = f"{v / 1e9:.1f}tỷ"
+    elif v >= 1e6:
+        s = f"{v / 1e6:.2f}".rstrip("0").rstrip(".") + "tr"
+    elif v >= 1e3:
+        s = f"{v / 1e3:.0f}k"
+    else:
+        s = f"{v:.0f}"
+    return sign + s.replace(".", ",")
+
+
+def pct_change(cur, prev):
+    if not prev:
+        return None
+    return round((float(cur or 0) - float(prev)) / abs(float(prev)) * 100)
+
+
+class Canvas:
+    def __init__(self):
+        self.img = Image.new("L", (W, H), 255)
+        self.g = ImageDraw.Draw(self.img)
+        self.M = int(48 * S)
+        self.y = int(36 * S)
+
+    def text(self, x, y, s, f, fill=BLACK, right=False, center=False, maxw=None):
+        s = str(s)
+        if maxw:
+            s = self.fit(s, f, maxw)
+        w = self.g.textlength(s, font=f)
+        if right:
+            x -= w
+        elif center:
+            x -= w / 2
+        self.g.text((x, y), s, font=f, fill=fill)
+        return w
+
+    def fit(self, s, f, maxw):
+        if self.g.textlength(s, font=f) <= maxw:
+            return s
+        while s and self.g.textlength(s + "…", font=f) > maxw:
+            s = s[:-1]
+        return s.rstrip() + "…"
+
+    def rule(self, thick=3, gap=26):
+        self.g.rectangle([self.M, self.y, W - self.M, self.y + int(thick * S)], fill=BLACK)
+        self.y += int(gap * S)
+
+    def label(self, s, right_text=None):
+        self.text(self.M, self.y, s.upper(), font(22, True), fill=MID)
+        if right_text:
+            self.text(W - self.M, self.y, right_text, font(22), fill=MID, right=True)
+        self.y += int(34 * S)
+
+    def bar(self, x, y, w, h, frac, time_frac=None, ticks=0, window=None):
+        """Thanh kiểu bài viết: xám = thời gian đã trôi, đen = mức đã đạt, vạch mờ chia đoạn."""
+        g = self.g
+        r = h // 2
+        g.rounded_rectangle([x, y, x + w, y + h], radius=r, fill=255, outline=BLACK, width=max(2, int(3 * S)))
+        if window:
+            g.rectangle([x + w * window[0], y, x + w * window[1], y + h], fill=PALE)
+        if time_frac:
+            g.rounded_rectangle([x, y, x + max(h, w * min(time_frac, 1)), y + h], radius=r, fill=PALE)
+        if frac:
+            g.rounded_rectangle([x, y, x + max(h, w * min(frac, 1)), y + h], radius=r, fill=BLACK)
+        for i in range(1, ticks):
+            tx = x + w * i / ticks
+            g.line([tx, y + 4, tx, y + h - 4], fill=LIGHT, width=max(1, int(2 * S)))
+        g.rounded_rectangle([x, y, x + w, y + h], radius=r, outline=BLACK, width=max(2, int(3 * S)))
+
+    def pill(self, x, y, s, f, inverted=True, pad=12):
+        w = self.g.textlength(s, font=f) + 2 * pad * S
+        hh = f.size + int(14 * S)
+        self.g.rounded_rectangle([x, y, x + w, y + hh], radius=int(hh / 2),
+                                 fill=BLACK if inverted else 255, outline=BLACK, width=int(3 * S))
+        self.text(x + pad * S, y + int(5 * S), s, f, fill=255 if inverted else BLACK)
+        return w
+
+
+# ======================= CÁC KHỐI =======================
+def draw_header(c):
+    M = c.M
+    ld, lm, ly, leap = solar_to_lunar(TODAY)
+    c.text(M, c.y, f"{THU[TODAY.weekday()]}, {TODAY:%d/%m}", font(70, True))
+    c.text(W - M, c.y + int(4 * S), f"{ld}/{lm}{'N' if leap else ''} ÂL", font(44, True), right=True)
+    c.text(W - M, c.y + int(56 * S), f"năm {can_chi_year(ly)}", font(24), fill=MID, right=True)
+    c.y += int(96 * S)
+
+    # Rằm / Mùng 1: hôm nay hoặc ngày mai -> băng đen nhắc
+    tmr = TODAY + timedelta(days=1)
+    tl = solar_to_lunar(tmr)
+    note = None
+    if ld in (1, 15):
+        note = f"Hôm nay {'Mùng 1' if ld == 1 else 'Rằm'} · thắp hương"
+    elif tl[0] in (1, 15):
+        note = f"Mai là {'Mùng 1' if tl[0] == 1 else 'Rằm'} · mua hoa quả, hương"
+    gio = gio_hoang_dao(TODAY)
+    day_gio = [f"{n} {a}–{b}h" for n, a, b in gio if 5 <= a <= 19]
+    gtxt = f"Ngày {day_can_chi(TODAY)} · giờ tốt " + ", ".join(day_gio)
+    if note:
+        w = c.pill(M, c.y, note, font(26, True))
+        c.text(M + w + int(16 * S), c.y + int(6 * S), gtxt, font(24), fill=DARK, maxw=W - 2 * M - w - int(16 * S))
+    else:
+        c.text(M, c.y + int(4 * S), gtxt, font(24), fill=DARK)
+    c.y += int(52 * S)
+    c.rule()
+
+
+def draw_coffee(c, cb):
+    if not cb or not cb.get("bean_name"):
+        return
+    M, g = c.M, c.g
+    rest, peak = int(cb.get("rest_days") or 7), int(cb.get("peak_days") or 35)
+    age = (TODAY - date.fromisoformat(cb["roast_date"])).days if cb.get("roast_date") else None
+    stage = None if age is None else ("đang nghỉ" if age < rest else ("đang ngon" if age <= peak else "sắp cũ"))
+    c.label("Quầy cà phê", cb.get("roaster") or None)
+
+    # Dòng 1: tên hạt | Ngày 13 · đang ngon
+    right = f"Ngày {age} · {stage}" if age is not None else ""
+    rw = c.text(W - M, c.y, right, font(34, True), right=True) if right else 0
+    c.text(M, c.y, cb["bean_name"], font(38, True), maxw=W - 2 * M - rw - int(24 * S))
+    c.y += int(60 * S)
+
+    # Dòng 2: thanh tuổi hạt (vùng xám = cửa sổ ngon, vạch mỗi 7 ngày, tam giác = hôm nay)
+    if age is not None:
+        span = peak + 7
+        bx, bw, bh = M, W - 2 * M, int(24 * S)
+        by = c.y
+        c.bar(bx, by, bw, bh, None, None, ticks=span // 7, window=(rest / span, peak / span))
+        mx = bx + bw * min(age, span) / span
+        g.polygon([(mx - 12 * S, by - 14 * S), (mx + 12 * S, by - 14 * S), (mx, by + 4)], fill=BLACK)
+        for lbl, d in (("rang", 0), (f"{rest} ngày", rest), (f"{peak} ngày", peak)):
+            c.text(bx + bw * d / span, by + bh + int(4 * S), lbl, font(20), fill=MID, center=d > 0)
+        c.y = by + bh + int(36 * S)
+
+    # Dòng 3: công thức
+    parts = [f"{_n(cb.get('dose_g'))}g → {_n(cb.get('yield_g'))}g", f"{cb.get('time_s') or '—'}s",
+             f"{_n(cb.get('temp_c'))}°C"]
+    if cb.get("grinder"):
+        parts.append(f"{cb['grinder']} {cb.get('grind_setting') or ''}".strip())
+    c.text(M, c.y, "  ·  ".join(parts), font(34, True), maxw=W - 2 * M)
+    c.y += int(52 * S)
+
+    # Dòng 4: còn bao nhiêu shot + ghi chú chỉnh xay
+    x = M
+    if cb.get("bag_g") and cb.get("opened_at"):
+        used_days = max(0, (TODAY - date.fromisoformat(cb["opened_at"])).days)
+        dose = float(cb.get("dose_g") or 18)
+        per_day = float(cb.get("shots_per_day") or 2)
+        shots_left = max(0, int((float(cb["bag_g"]) - used_days * per_day * dose) // dose))
+        if shots_left == 0:
+            x += c.pill(x, c.y - int(4 * S), "Hết hạt? Cập nhật túi mới", font(24, True)) + int(16 * S)
+        else:
+            txt = f"còn ~{shots_left} shot · ~{max(1, round(shots_left / per_day))} ngày"
+            if shots_left <= per_day * 3:
+                x += c.pill(x, c.y - int(4 * S), "Sắp hết · " + txt, font(24, True)) + int(16 * S)
+            else:
+                x += c.text(x, c.y, txt, font(26, True)) + int(20 * S)
+    if cb.get("note"):
+        c.text(x, c.y, "✎ " + cb["note"], font(26), fill=DARK, maxw=W - M - x)
+    c.y += int(44 * S)
+    c.rule()
+
+
+def _n(v):
+    if v is None:
+        return "—"
+    f = float(v)
+    return str(int(f)) if f == int(f) else f"{f:g}".replace(".", ",")
+
+
+def rain_windows():
+    t, m = TODAY, TODAY + timedelta(days=1)
+    sang, toi = (6, 9), (17, 20)
+    if NOW.hour < 12:
+        return [("Sáng nay", t, sang), ("Chiều tối nay", t, toi)]
+    if NOW.hour < 20:
+        return [("Chiều tối nay", t, toi), ("Sáng mai", m, sang)]
+    return [("Sáng mai", m, sang), ("Chiều tối mai", m, toi)]
+
+
+def draw_weather(c, w, a, compact=False):
+    M, g = c.M, c.g
+    c.label("Mưa không?")
+    colw = (W - 2 * M - int(20 * S)) / 2
+    top = c.y
+    bh = int((112 if compact else 140) * S)
+    for i, (name, d, (h1, h2)) in enumerate(rain_windows()):
+        x = M + i * (colw + int(20 * S))
+        p = max((w["probs"].get((d, h), 0) for h in range(h1, h2 + 1)), default=0) if w else None
+        wet = p is not None and p >= 50
+        g.rounded_rectangle([x, top, x + colw, top + bh], radius=int(16 * S),
+                            fill=BLACK if wet else 255, outline=BLACK, width=int(4 * S))
+        fg = 255 if wet else BLACK
+        c.text(x + int(20 * S), top + int(12 * S), f"{name} {h1}–{h2}h", font(24, True), fill=fg)
+        c.text(x + int(20 * S), top + int(40 * S), "—" if p is None else f"{p}%",
+               font(54 if compact else 64, True), fill=fg)
+        verdict = "—" if p is None else ("Mang áo mưa" if wet else ("Có thể mưa" if p >= 30 else "Không mưa"))
+        c.text(x + colw - int(20 * S), top + bh - int(44 * S), verdict, font(26, True), fill=fg, right=True)
+    c.y = top + bh + int(16 * S)
+    left = []
+    if w:
+        left.append(f"{w['temp']}° {WMO.get(w['code'], '')}")
+    if a is not None:
+        left.append(f"AQI {a} {aqi_label(a)}")
+    x = M + c.text(M, c.y + int(4 * S), "  ·  ".join(left) or "Không lấy được thời tiết", font(30))
+    if a is not None and a > 150:
+        c.pill(x + int(16 * S), c.y, "Đeo khẩu trang", font(24, True))
+    if w and w.get("sunrise"):
+        c.text(W - M, c.y + int(6 * S), f"☀ {w['sunrise']}–{w['sunset']}", font(26), fill=DARK, right=True)
+    c.y += int(56 * S)
+    c.rule()
+
+
+def day_label(d):
+    n = (d - TODAY).days
+    return "Hôm nay" if n == 0 else ("Ngày mai" if n == 1 else f"{THU_NGAN[d.weekday()]} {d:%d/%m}")
+
+
+def draw_events(c, evs, bottom):
+    M = c.M
+    c.label("Sắp tới")
+    rowh = int(54 * S)
+    if not evs:
+        c.text(M, c.y, "Chưa có lịch trong 90 ngày tới", font(28), fill=MID)
+        c.y += rowh
+        return
+    for d, hm, title in evs:
+        if c.y + rowh > bottom:
+            break
+        n = (d - TODAY).days
+        near = n <= 1
+        c.text(M, c.y, day_label(d), font(30, near), fill=BLACK if near else DARK)
+        right = hm if (hm and near) else (f"còn {n} ngày" if n > 1 else (hm or ""))
+        rw = c.text(W - M, c.y, right, font(30, near), fill=BLACK if near else MID, right=True) if right else 0
+        x = M + int(210 * S)
+        if hm and not near:
+            title = f"{hm} {title}"
+        c.text(x, c.y, title, font(32, near), maxw=W - M - rw - x - int(16 * S))
+        c.y += rowh
+
+
+def draw_english(c):
+    try:
+        with open(os.path.join(HERE, "english.json"), encoding="utf-8") as f:
+            phrases = json.load(f)
+    except Exception:
+        return
+    en, vi = phrases[TODAY.toordinal() % len(phrases)]
+    y = H - int(108 * S)
+    c.g.rectangle([c.M, y - int(14 * S), W - c.M, y - int(12 * S)], fill=LIGHT)
+    c.text(c.M, y, f"“{en}”", font(28, True), maxw=W - 2 * c.M)
+    c.text(c.M, y + int(38 * S), vi, font(24), fill=DARK, maxw=W * 0.7)
+
+
+# ---------------- Chế độ bán hàng ----------------
+def draw_business(c, snap):
+    M, g = c.M, c.g
+    mo = snap.get("month") or {}
+    win = snap.get("windows") or {}
+
+    # Hàng 1: Lãi tháng (số to) + thanh mục tiêu (đen = đạt, xám = thời gian tháng đã trôi)
+    c.label(f"Lãi tháng {TODAY.month}", f"ngày {mo.get('day', '—')}/{mo.get('days_in_month', '—')}")
+    top = c.y
+    profit = mo.get("profit") or 0
+    c.text(M, top - int(8 * S), money(profit), font(88, True))
+    ch = pct_change(profit, mo.get("prev_profit_same_day"))
+    sub = f"tháng trước {money(mo.get('prev_profit'))}"
+    if ch is not None:
+        sub = f"{'▲' if ch >= 0 else '▼'} {abs(ch)}% so cùng kỳ · " + sub
+    c.text(M, top + int(92 * S), sub, font(24), fill=DARK)
+    tgt = mo.get("profit_target")
+    rx = W * 0.47
+    rw = W - M - rx
+    tf = (mo.get("day") or 0) / (mo.get("days_in_month") or 30)
+    if tgt:
+        frac = profit / tgt if tgt else 0
+        c.text(rx, top, f"Mục tiêu {money(tgt)}", font(26, True))
+        c.text(W - M, top, f"{round(frac * 100)}%", font(26, True), right=True)
+        c.bar(rx, top + int(40 * S), rw, int(30 * S), frac, tf, ticks=4)
+        need = max(0, tgt - profit)
+        days_left = max(1, (mo.get("days_in_month") or 30) - (mo.get("day") or 0) + 1)
+        c.text(rx, top + int(80 * S), f"còn {money(need)} · ~{money(need / days_left)}/ngày", font(24), fill=DARK)
+    else:
+        c.text(rx, top + int(10 * S), f"Doanh thu {money(mo.get('rev'))}", font(30, True))
+        c.text(rx, top + int(52 * S), f"{mo.get('units', 0)} cối bán", font(26), fill=DARK)
+    c.y = top + int(132 * S)
+
+    # Hàng 2: dòng tiền Ngày / 7 ngày / 28 ngày
+    cols = [("Hôm nay", win.get("today") or {}), ("7 ngày", win.get("d7") or {}), ("28 ngày", win.get("d28") or {})]
+    cw = (W - 2 * M) / 3
+    for i, (name, d) in enumerate(cols):
+        x = M + i * cw
+        if i:
+            g.line([x - int(12 * S), c.y, x - int(12 * S), c.y + int(100 * S)], fill=LIGHT, width=2)
+        c.text(x, c.y, name, font(22), fill=MID)
+        c.text(x, c.y + int(26 * S), money(d.get("rev") or 0), font(42, True))
+        chg = pct_change(d.get("rev"), d.get("prev_rev"))
+        t = "—" if chg is None else f"{'▲' if chg >= 0 else '▼'} {abs(chg)}% kỳ trước"
+        c.text(x, c.y + int(76 * S), t, font(22), fill=DARK)
+    c.y += int(112 * S)
+    c.rule(2, 20)
+
+    # Hàng 3: hàng đang về
+    inc = snap.get("incoming") or []
+    lead = snap.get("avg_lead_days")
+    c.label(f"Đang về · {len(inc)} cối", f"TB {_n(lead)} ngày" if lead else None)
+    for u in inc[:4]:
+        eta = date.fromisoformat(u["eta"]) if u.get("eta") else None
+        late = u.get("late")
+        left = f"{u['model']}" + (" · khách đặt" if u.get("reserved") else "")
+        if eta:
+            dd = (eta - TODAY).days
+            right = f"trễ {-dd} ngày" if dd < 0 else ("về hôm nay" if dd == 0 else f"~{dd} ngày · {eta:%d/%m}")
+        else:
+            right = "—"
+        if late:
+            pw = g.textlength(right, font=font(24, True)) + int(24 * S)
+            c.pill(W - M - pw, c.y - int(3 * S), right, font(24, True))
+        else:
+            pw = c.text(W - M, c.y, right, font(26), fill=DARK, right=True)
+        c.text(M, c.y, left, font(28, bool(u.get("reserved"))), maxw=W - 2 * M - pw - int(20 * S))
+        c.y += int(42 * S)
+    if len(inc) > 4:
+        c.text(M, c.y, f"+{len(inc) - 4} cối nữa", font(22), fill=MID)
+        c.y += int(30 * S)
+    c.y += int(4 * S)
+    c.rule(2, 20)
+
+    # Hàng 4: kho · lãi dự kiến · giá Goofish
+    fx = (snap.get("fx") or {}).get("cny_vnd")
+    c.label("Kho · lãi/cối · Goofish", f"¥1 = {fmt_int(fx)}đ" if fx else None)
+    gf = {x["model"]: x for x in (snap.get("goofish") or [])}
+    stock = sorted(snap.get("stock") or [], key=lambda s: (s.get("sellable", 0) <= 0, s["model"]))
+    xs = [M, W * 0.50, W * 0.66, W - M]
+    for s in stock[:5]:
+        sell = s.get("sellable", 0)
+        c.text(M, c.y, s["model"], font(28, sell > 0), fill=BLACK if sell > 0 else MID, maxw=xs[1] - M - 10)
+        stk = f"×{sell}" + (f" +{s['incoming']}" if s.get("incoming") else "")
+        if sell <= 0:
+            c.pill(xs[1] - int(10 * S), c.y - int(3 * S), "hết", font(22, True))
+        else:
+            c.text(xs[1], c.y, stk, font(28, True))
+        c.text(xs[2], c.y, money(s.get("exp_profit")) if s.get("exp_profit") else "", font(26), fill=DARK)
+        gfx = gf.get(s["model"])
+        if gfx and gfx.get("last_cny") is not None:
+            last, prev = float(gfx["last_cny"]), gfx.get("prev_cny")
+            arrow = ""
+            if prev is not None and float(prev) != last:
+                arrow = ("▲" if last > float(prev) else "▼") + f"{abs(last - float(prev)):.0f}"
+            c.text(xs[3], c.y, f"¥{last:g} {arrow}".strip(), font(26), right=True)
+        c.y += int(42 * S)
+    od = snap.get("orders") or {}
+    if od.get("cod_pending"):
+        c.text(M, c.y + int(2 * S), f"COD chờ về: {money(od['cod_pending'])} ({od.get('cod_count', 0)} đơn)",
+               font(26, True))
+        c.y += int(38 * S)
+    c.y += int(8 * S)
+    g.rectangle([M, c.y, W - M, c.y + int(8 * S)], fill=BLACK)
+    c.y += int(28 * S)
+
+
+def fmt_int(v):
+    return f"{float(v):,.0f}".replace(",", ".")
+
+
+def main():
+    w, a, evs, snap = safe(weather), safe(aqi), safe(events, []), safe(snapshot, {}) or {}
+    mode = os.getenv("MODE") or snap.get("mode", "thuong")
+    business = mode == "ban_hang"
+
+    c = Canvas()
+    if business:
+        draw_business(c, snap)
+    draw_header(c)
+    if not business:
+        draw_coffee(c, snap.get("coffee_bar"))
+    draw_weather(c, w, a, compact=business)
+    draw_english(c)
+    draw_events(c, evs, bottom=H - int(130 * S))
+
+    c.text(W - c.M, H - int(34 * S), f"cập nhật {NOW:%H:%M}", font(20), fill=LIGHT, right=True)
+    os.makedirs(os.path.dirname(OUT) or ".", exist_ok=True)
+    c.img.save(OUT, optimize=True)
+    print(f"Đã lưu {OUT} – chế độ {mode}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,151 @@
+{
+ "fx": {
+  "at": "2026-11-30",
+  "cny_vnd": 3712
+ },
+ "mode": "thuong",
+ "month": {
+  "day": 3,
+  "rev": 4800000,
+  "units": 1,
+  "profit": 824000,
+  "prev_rev": 30350000,
+  "rev_target": null,
+  "prev_profit": 4478000,
+  "days_in_month": 31,
+  "profit_target": 5000000,
+  "prev_profit_same_day": 0
+ },
+ "stock": [
+  {
+   "low": false,
+   "model": "K Ultra",
+   "on_hand": 1,
+   "incoming": 1,
+   "reserved": 0,
+   "sellable": 1,
+   "exp_profit": 850000
+  },
+  {
+   "low": true,
+   "model": "ZP6 Special",
+   "on_hand": 0,
+   "incoming": 1,
+   "reserved": 1,
+   "sellable": 0,
+   "exp_profit": null
+  }
+ ],
+ "orders": {
+  "open": [
+   {
+    "units": [
+     "KU-09"
+    ],
+    "status": "shipped",
+    "order_date": "2026-11-30",
+    "shipped_at": "2026-11-30",
+    "all_received": true
+   },
+   {
+    "units": [
+     "ZP-01"
+    ],
+    "status": "preorder",
+    "order_date": "2026-12-02",
+    "shipped_at": null,
+    "all_received": false
+   }
+  ],
+  "cod_count": 1,
+  "receivable": 4900000,
+  "cod_pending": 3900000
+ },
+ "goofish": [
+  {
+   "n": 3,
+   "model": "K Ultra",
+   "last_at": "2026-11-30",
+   "max_cny": 980,
+   "min_cny": 780,
+   "last_cny": 780,
+   "prev_cny": 980
+  },
+  {
+   "n": 1,
+   "model": "ZP6 Special",
+   "last_at": "2026-11-21",
+   "max_cny": 750,
+   "min_cny": 750,
+   "last_cny": 750,
+   "prev_cny": null
+  }
+ ],
+ "windows": {
+  "d7": {
+   "rev": 8800000,
+   "units": 2,
+   "prev_rev": 26350000
+  },
+  "d28": {
+   "rev": 35150000,
+   "units": 10,
+   "profit": 5302000,
+   "prev_rev": 0
+  },
+  "today": {
+   "rev": 4800000,
+   "prev_rev": null
+  }
+ },
+ "incoming": [
+  {
+   "eta": "2026-11-28",
+   "code": "ZP-01",
+   "days": 12,
+   "late": true,
+   "model": "ZP6 Special",
+   "reserved": true,
+   "lot_status": "cn_warehouse",
+   "ordered_at": "2026-11-21"
+  },
+  {
+   "eta": "2026-12-07",
+   "code": "KU-03",
+   "days": 3,
+   "late": false,
+   "model": "K Ultra",
+   "reserved": false,
+   "lot_status": "cn_warehouse",
+   "ordered_at": "2026-11-30"
+  }
+ ],
+ "low_stock": [
+  {
+   "model": "ZP6 Special",
+   "incoming": 1,
+   "sellable": 0
+  }
+ ],
+ "coffee_bar": {
+  "note": "Hôm qua 24s hơi chua → xay mịn 1 nấc",
+  "bag_g": 250,
+  "dose_g": 18.0,
+  "temp_c": 93.0,
+  "time_s": 28,
+  "grinder": "K Ultra",
+  "roaster": "Lumi",
+  "yield_g": 36.0,
+  "bean_name": "Ethiopia Guji",
+  "opened_at": "2026-12-01",
+  "peak_days": 35,
+  "rest_days": 7,
+  "roast_date": "2026-11-21",
+  "updated_at": "2026-12-03T22:12:36.132682+07:00",
+  "grind_setting": "3.2",
+  "shots_per_day": 2.0
+ },
+ "generated_at": "2026-12-03T22:13:15.654824+07:00",
+ "avg_lead_days": 7.0,
+ "capital_in_stock": 8000000
+}

@@ -1,0 +1,56 @@
+name: Kindle dashboard
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"   # 15 phút một lần (giờ UTC, GitHub có thể trễ vài phút)
+  workflow_dispatch:          # cho phép bấm chạy tay trong tab Actions
+  push:
+    branches: [main]
+  repository_dispatch:        # nút trên điện thoại gọi tới để vẽ lại ngay
+    types: [refresh]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Kiểm tra DASH_PATH (link ảnh bí mật)
+        env:
+          DASH_PATH: ${{ secrets.DASH_PATH }}
+        run: |
+          # Repo + Pages công khai ⇒ ảnh (có số liệu bán hàng, lịch) chỉ đặt ở đường dẫn ngẫu nhiên khó đoán.
+          # Thiếu secret DASH_PATH ⇒ dừng, không đăng ảnh ra link dễ đoán.
+          if ! [[ "$DASH_PATH" =~ ^[A-Za-z0-9_-]{24,}$ ]]; then echo "::error::Thiếu secret DASH_PATH (≥ 24 ký tự chữ / số / - _)"; exit 1; fi
+      - run: pip install -r requirements.txt
+      - name: Vẽ dashboard
+        env:
+          KINDLE_W: ${{ vars.KINDLE_W || '1072' }}
+          KINDLE_H: ${{ vars.KINDLE_H || '1448' }}
+          LAT: ${{ vars.LAT || '21.0285' }}
+          LON: ${{ vars.LON || '105.8542' }}
+          CAL_ICS_URLS: ${{ secrets.CAL_ICS_URLS }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          KINDLE_TOKEN: ${{ secrets.KINDLE_TOKEN }}
+          OUT: public/${{ secrets.DASH_PATH }}/dashboard.png
+        run: python generate.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - id: deploy
+        uses: actions/deploy-pages@v4
