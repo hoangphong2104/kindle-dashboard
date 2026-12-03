@@ -270,7 +270,8 @@ def draw_header(c):
 
 
 def draw_coffee(c, cb):
-    if not cb or not cb.get("bean_name"):
+    # Cối / máy xay là dữ liệu gốc của quầy (Grinder Shop CR-016): có cối hoặc có hạt là vẽ
+    if not cb or not (cb.get("bean_name") or cb.get("grinder")):
         return
     M, g = c.M, c.g
     rest, peak = int(cb.get("rest_days") or 7), int(cb.get("peak_days") or 35)
@@ -281,7 +282,8 @@ def draw_coffee(c, cb):
     # Dòng 1: tên hạt | Ngày 13 · đang ngon
     right = f"Ngày {age} · {stage}" if age is not None else ""
     rw = c.text(W - M, c.y, right, font(34, True), right=True) if right else 0
-    c.text(M, c.y, cb["bean_name"], font(38, True), maxw=W - 2 * M - rw - int(24 * S))
+    c.text(M, c.y, cb.get("bean_name") or "Chưa chọn hạt", font(38, True), fill=BLACK if cb.get("bean_name") else MID,
+           maxw=W - 2 * M - rw - int(24 * S))
     c.y += int(60 * S)
 
     # Dòng 2: thanh tuổi hạt (vùng xám = cửa sổ ngon, vạch mỗi 7 ngày, tam giác = hôm nay)
