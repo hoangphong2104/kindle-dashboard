@@ -5,6 +5,7 @@ Kindle Paperwhite 4 (1072×1448) đặt ở quầy pha cà phê.
 **Chế độ thường** (luôn hiện, chụp ảnh cối cho khách không lộ gì):
 - Ngày dương + âm lịch, ngày can chi, giờ hoàng đạo, **nhắc Rằm/Mùng 1** từ hôm trước
 - **Quầy cà phê**: hạt đang pha (lấy từ gói), thanh tuổi hạt (vùng xám = cửa sổ ngon), mỗi cách pha 1 dòng: công thức + cỡ xay từng cối (VD: Espresso 18g → 36g · 28s · 93°C · K Ultra 2.3 click · DF64 16; Pour over; Phin), báo khi đã bấm Hết túi, ghi chú chỉnh xay
+- **Nhắc việc**: Lời nhắc iPhone chưa xong (Bước 4c)
 - **Thời tiết**: nhiệt độ, trời (nắng / mây / mưa…), AQI (+ "Đeo khẩu trang" khi > 150), giờ mặt trời mọc/lặn
 - **Sắp tới**: Google Calendar (pick, hẹn cà phê, ngày lễ, ngày giỗ) có đếm ngược
 - **Claude**: mức dùng gói Claude Pro / Max – phiên 5 giờ và tuần (% đã dùng + giờ reset), gửi lên từ status line của Claude Code
@@ -103,6 +104,36 @@ Số chỉ cập nhật khi bạn đang dùng Claude Code (sau câu trả lời 
 5. Mở Claude Code, hỏi 1 câu → Kindle hiện khối **Claude** ở lần vẽ kế tiếp (~15 phút).
 
 Script gửi tối đa 1 lần / 2 phút khi số đổi (30 phút khi số giữ nguyên), chạy nền nên không làm chậm Claude Code.
+
+## Bước 4c – Lời nhắc (Reminders) iPhone lên Kindle
+
+Apple không cho đọc Lời nhắc từ ngoài iPhone, nên dùng app **Phím tắt** (Shortcuts) trên iPhone gửi danh sách việc chưa xong
+lên Supabase. Kindle hiện khối **Nhắc việc**: 4 việc đầu (quá hạn / hôm nay in đậm), còn lại ghi "+N việc nữa".
+
+**Tạo phím tắt** (Phím tắt → + → đặt tên "Nhắc việc lên Kindle"):
+
+1. **Tìm lời nhắc** (Find Reminders): bộ lọc *Đã hoàn tất* (Is Completed) **là sai**; Sắp xếp theo *Ngày đến hạn*; tắt Giới hạn.
+2. **Lặp lại với từng mục** (Repeat with Each) trong *Lời nhắc*. Bên trong:
+   - **Nếu** (If) *Mục lặp lại → Ngày đến hạn* **có giá trị bất kỳ** (has any value):
+     - **Định dạng ngày** (Format Date): *Mục lặp lại → Ngày đến hạn*, Định dạng ngày = *Tùy chỉnh* `yyyy-MM-dd HH:mm`
+     - **Văn bản**: `[Ngày đã định dạng]|[Mục lặp lại → Danh sách]|[Mục lặp lại → Tiêu đề]`
+   - **Nếu không** (Otherwise):
+     - **Văn bản**: `|[Mục lặp lại → Danh sách]|[Mục lặp lại → Tiêu đề]`
+   - **Kết thúc Nếu**
+3. **Kết thúc lặp lại** → **Kết hợp văn bản** (Combine Text): *Kết quả lặp lại*, tách bằng **Dòng mới**.
+4. **Nhận nội dung của URL** (Get Contents of URL):
+   - URL: `https://xxxx.supabase.co/rest/v1/rpc/kindle_set_reminders`
+   - Phương thức: **POST**
+   - Tiêu đề (Headers): `apikey` = `sb_publishable_...` (SUPABASE_KEY)
+   - Phần thân yêu cầu: **JSON**, 2 trường kiểu Văn bản: `p_token` = KINDLE_TOKEN, `p_text` = *Văn bản đã kết hợp*
+5. Bấm ▶ chạy thử 1 lần, cho phép truy cập Lời nhắc + kết nối supabase.co. Kết quả là 1 con số (số việc đã gửi).
+
+**Tự chạy** (Phím tắt → Tự động hoá → +):
+- **Ứng dụng** → Lời nhắc → **Đã đóng** (Is Closed) → *Chạy ngay* (Run Immediately) → chọn phím tắt trên.
+  Mỗi lần thêm / xong việc rồi thoát app Lời nhắc là Kindle có số mới ở lần vẽ kế tiếp (~15 phút).
+- Thêm **Thời gian trong ngày** 6:00 hằng ngày (Chạy ngay) để "Quá hạn / Hôm nay" luôn đúng buổi sáng.
+
+Kindle ghi "cập nhật dd/mm hh:mm" khi danh sách cũ hơn 12 giờ. Hết việc ⇒ gửi danh sách rỗng ⇒ khối Nhắc việc tự ẩn.
 
 ## Bước 5 – Kindle
 

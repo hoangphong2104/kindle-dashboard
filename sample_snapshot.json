@@ -194,5 +194,34 @@
    "resets_at": 1796691600
   },
   "updated_at": "2026-12-04T09:05:00+07:00"
+ },
+ "reminders": {
+  "updated_at": "2026-12-04T02:10:00Z",
+  "items": [
+   {
+    "title": "Gửi báo giá ZP6 cho anh Minh",
+    "list": "Công việc",
+    "due": "2026-12-03"
+   },
+   {
+    "title": "Gọi kho VN hỏi lô DF64",
+    "list": "Công việc",
+    "due": "2026-12-04",
+    "time": "15:00"
+   },
+   {
+    "title": "Mua sữa tươi",
+    "list": "Việc nhà",
+    "due": "2026-12-05"
+   },
+   {
+    "title": "Đổi gioăng máy espresso",
+    "list": "Quầy cà phê"
+   },
+   {
+    "title": "Đặt hạt Kenya",
+    "list": "Quầy cà phê"
+   }
+  ]
  }
 }

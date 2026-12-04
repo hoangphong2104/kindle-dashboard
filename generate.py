@@ -441,6 +441,34 @@ def draw_events(c, evs, bottom):
         c.y += rowh
 
 
+def draw_reminders(c, rm, limit=4):
+    """Lời nhắc (Reminders) iPhone chưa xong - phím tắt iPhone gửi lên (Grinder Shop CR-020).
+    Quá hạn / hôm nay in đậm; có hạn xếp trước, không hạn sau; quá `limit` thì ghi "+N việc nữa"."""
+    if not rm or not rm.get("items"):
+        return
+    M, items = c.M, rm["items"]
+    more = len(items) - limit
+    right = f"+{more} việc nữa" if more > 0 else None
+    if rm.get("updated_at"):
+        upd = datetime.fromisoformat(rm["updated_at"].replace("Z", "+00:00")).astimezone(VN)
+        if (NOW - upd) > timedelta(hours=12):
+            right = ((right + " · ") if right else "") + f"cập nhật {upd:%d/%m %H:%M}"
+    c.label("Nhắc việc", right)
+    rowh = int(50 * S)
+    for it in items[:limit]:
+        d = date.fromisoformat(it["due"]) if it.get("due") else None
+        late = d is not None and (d < TODAY or (d == TODAY and it.get("time") and it["time"] < f"{NOW:%H:%M}"))
+        near = d is not None and (d - TODAY).days <= 0
+        lab = "Quá hạn" if late else (day_label(d) if d else "")
+        c.text(M, c.y, lab, font(28, near), fill=BLACK if near else DARK)
+        rt = it.get("time") if (it.get("time") and (d - TODAY).days <= 1) else (it.get("list") or "")
+        rw = c.text(W - M, c.y + int(2 * S), rt, font(26, near), fill=BLACK if near else MID, right=True) if rt else 0
+        x = M + int(210 * S)
+        c.text(x, c.y, it["title"], font(30, near), maxw=W - M - rw - x - int(16 * S))
+        c.y += rowh
+    c.rule()
+
+
 def draw_english(c):
     try:
         with open(os.path.join(HERE, "english.json"), encoding="utf-8") as f:
@@ -578,6 +606,8 @@ def main():
         draw_coffee(c, snap.get("coffee_bar"))
         draw_claude(c, snap.get("claude_usage"))
     draw_weather(c, w, a, compact=business)
+    if not business:
+        draw_reminders(c, snap.get("reminders"))
     draw_english(c)
     draw_events(c, evs, bottom=H - int(130 * S))
 
