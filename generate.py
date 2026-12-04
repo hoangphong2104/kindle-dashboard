@@ -324,26 +324,14 @@ def draw_coffee(c, cb):
         c.y += int(48 * S)
     c.y += int(4 * S)
 
-    # Dòng 4: còn bao nhiêu shot + ghi chú chỉnh xay
+    # Dòng cuối: báo hết túi + ghi chú chỉnh xay (Grinder Shop CR-018: không đếm shot - hết thì bấm Hết túi trong app)
     x = M
     if cb.get("finished_at"):
         x += c.pill(x, c.y - int(4 * S), "Hết túi · chọn gói mới trong app", font(24, True)) + int(16 * S)
-    elif cb.get("bag_g") and cb.get("opened_at"):
-        used_days = max(0, (TODAY - date.fromisoformat(cb["opened_at"])).days)
-        dose = float(cb.get("dose_g") or 18)
-        per_day = float(cb.get("shots_per_day") or 2)
-        shots_left = max(0, int((float(cb["bag_g"]) - used_days * per_day * dose) // dose))
-        if shots_left == 0:
-            x += c.pill(x, c.y - int(4 * S), "Hết hạt? Bấm Hết túi trong app", font(24, True)) + int(16 * S)
-        else:
-            txt = f"còn ~{shots_left} shot · ~{max(1, round(shots_left / per_day))} ngày"
-            if shots_left <= per_day * 3:
-                x += c.pill(x, c.y - int(4 * S), "Sắp hết · " + txt, font(24, True)) + int(16 * S)
-            else:
-                x += c.text(x, c.y, txt, font(26, True)) + int(20 * S)
     if cb.get("note"):
         c.text(x, c.y, "✎ " + cb["note"], font(26), fill=DARK, maxw=W - M - x)
-    c.y += int(44 * S)
+    if cb.get("finished_at") or cb.get("note"):
+        c.y += int(44 * S)
     c.rule()
 
 
