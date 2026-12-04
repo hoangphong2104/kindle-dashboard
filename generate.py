@@ -73,19 +73,12 @@ WMO = {0: "Trời quang", 1: "Ít mây", 2: "Có mây", 3: "Nhiều mây", 45: "
 
 def weather():
     if SAMPLE:
-        probs = {(d, h): (70 if (d == TODAY and 17 <= h <= 20) else 10)
-                 for d in (TODAY, TODAY + timedelta(days=1)) for h in range(24)}
-        return {"temp": 19, "code": 3, "probs": probs, "sunrise": "06:24", "sunset": "17:16"}
+        return {"temp": 19, "code": 3, "sunrise": "06:24", "sunset": "17:16"}
     u = (f"https://api.open-meteo.com/v1/forecast?latitude={LAT}&longitude={LON}"
-         "&current=temperature_2m,weather_code&hourly=precipitation_probability"
-         "&daily=sunrise,sunset&timezone=Asia%2FBangkok&forecast_days=3")
+         "&current=temperature_2m,weather_code&daily=sunrise,sunset&timezone=Asia%2FBangkok&forecast_days=1")
     j = json.loads(http(u))
-    probs = {}
-    for t, p in zip(j["hourly"]["time"], j["hourly"]["precipitation_probability"]):
-        dt = datetime.fromisoformat(t)
-        probs[(dt.date(), dt.hour)] = p or 0
     return {"temp": round(j["current"]["temperature_2m"]), "code": j["current"]["weather_code"],
-            "probs": probs, "sunrise": j["daily"]["sunrise"][0][-5:], "sunset": j["daily"]["sunset"][0][-5:]}
+            "sunrise": j["daily"]["sunrise"][0][-5:], "sunset": j["daily"]["sunset"][0][-5:]}
 
 
 def aqi():
@@ -400,46 +393,23 @@ def _n(v):
     return str(int(f)) if f == int(f) else f"{f:g}".replace(".", ",")
 
 
-def rain_windows():
-    t, m = TODAY, TODAY + timedelta(days=1)
-    sang, toi = (6, 9), (17, 20)
-    if NOW.hour < 12:
-        return [("Sáng nay", t, sang), ("Chiều tối nay", t, toi)]
-    if NOW.hour < 20:
-        return [("Chiều tối nay", t, toi), ("Sáng mai", m, sang)]
-    return [("Sáng mai", m, sang), ("Chiều tối mai", m, toi)]
-
-
 def draw_weather(c, w, a, compact=False):
-    M, g = c.M, c.g
-    c.label("Mưa không?")
-    colw = (W - 2 * M - int(20 * S)) / 2
-    top = c.y
-    bh = int((112 if compact else 140) * S)
-    for i, (name, d, (h1, h2)) in enumerate(rain_windows()):
-        x = M + i * (colw + int(20 * S))
-        p = max((w["probs"].get((d, h), 0) for h in range(h1, h2 + 1)), default=0) if w else None
-        wet = p is not None and p >= 50
-        g.rounded_rectangle([x, top, x + colw, top + bh], radius=int(16 * S),
-                            fill=BLACK if wet else 255, outline=BLACK, width=int(4 * S))
-        fg = 255 if wet else BLACK
-        c.text(x + int(20 * S), top + int(12 * S), f"{name} {h1}–{h2}h", font(24, True), fill=fg)
-        c.text(x + int(20 * S), top + int(40 * S), "—" if p is None else f"{p}%",
-               font(54 if compact else 64, True), fill=fg)
-        verdict = "—" if p is None else ("Mang áo mưa" if wet else ("Có thể mưa" if p >= 30 else "Không mưa"))
-        c.text(x + colw - int(20 * S), top + bh - int(44 * S), verdict, font(26, True), fill=fg, right=True)
-    c.y = top + bh + int(16 * S)
-    left = []
+    M = c.M
+    c.label("Thời tiết")
+    big = font(48 if compact else 56, True)
     if w:
-        left.append(f"{w['temp']}° {WMO.get(w['code'], '')}")
+        x = M + c.text(M, c.y, f"{w['temp']}°", big)
+        c.text(x + int(20 * S), c.y + int((14 if compact else 18) * S), WMO.get(w['code'], ''), font(34))
+        if w.get("sunrise"):
+            c.text(W - M, c.y + int((18 if compact else 22) * S), f"☀ {w['sunrise']}–{w['sunset']}", font(26), fill=DARK, right=True)
+    else:
+        c.text(M, c.y, "Không lấy được thời tiết", font(30))
+    c.y += int((66 if compact else 76) * S)
     if a is not None:
-        left.append(f"AQI {a} {aqi_label(a)}")
-    x = M + c.text(M, c.y + int(4 * S), "  ·  ".join(left) or "Không lấy được thời tiết", font(30))
-    if a is not None and a > 150:
-        c.pill(x + int(16 * S), c.y, "Đeo khẩu trang", font(24, True))
-    if w and w.get("sunrise"):
-        c.text(W - M, c.y + int(6 * S), f"☀ {w['sunrise']}–{w['sunset']}", font(26), fill=DARK, right=True)
-    c.y += int(56 * S)
+        x = M + c.text(M, c.y + int(4 * S), f"AQI {a} {aqi_label(a)}", font(30))
+        if a > 150:
+            c.pill(x + int(16 * S), c.y, "Đeo khẩu trang", font(24, True))
+        c.y += int(56 * S)
     c.rule()
 
 

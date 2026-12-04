@@ -5,7 +5,7 @@ Kindle Paperwhite 4 (1072×1448) đặt ở quầy pha cà phê.
 **Chế độ thường** (luôn hiện, chụp ảnh cối cho khách không lộ gì):
 - Ngày dương + âm lịch, ngày can chi, giờ hoàng đạo, **nhắc Rằm/Mùng 1** từ hôm trước
 - **Quầy cà phê**: hạt đang pha (lấy từ gói), thanh tuổi hạt (vùng xám = cửa sổ ngon), mỗi cách pha 1 dòng: công thức + cỡ xay từng cối (VD: Espresso 18g → 36g · 28s · 93°C · K Ultra 2.3 click · DF64 16; Pour over; Phin), báo khi đã bấm Hết túi, ghi chú chỉnh xay
-- **Mưa không?** 2 khung giờ sắp tới (sáng 6–9h / chiều tối 17–20h), nhiệt độ, AQI (+ "Đeo khẩu trang" khi > 150), giờ mặt trời mọc/lặn
+- **Thời tiết**: nhiệt độ, trời (nắng / mây / mưa…), AQI (+ "Đeo khẩu trang" khi > 150), giờ mặt trời mọc/lặn
 - **Sắp tới**: Google Calendar (pick, hẹn cà phê, ngày lễ, ngày giỗ) có đếm ngược
 - **Claude**: mức dùng gói Claude Pro / Max – phiên 5 giờ và tuần (% đã dùng + giờ reset), gửi lên từ status line của Claude Code
 - 1 câu tiếng Anh business mỗi ngày
