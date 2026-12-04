@@ -65,6 +65,14 @@ Xem trước: `docs/preview_thuong.png`, `docs/preview_banhang.png`.
 
 ## Bước 4 – Nút bật/tắt chế độ bán hàng trên điện thoại
 
+**Cách đơn giản nhất:** bật / tắt *Chế độ bán hàng* trong app (Quầy cà phê → Kindle) - app tự nhờ GitHub vẽ lại ngay (~1–2 phút),
+khi Supabase có secret `KINDLE_DISPATCH_TOKEN`:
+1. GitHub → Settings → Developer settings → **Fine-grained tokens** → Generate: chỉ repo `kindle-dashboard`,
+   Repository permissions → **Contents: Read and write**.
+2. Supabase Dashboard → **Edge Functions → Secrets** → Add: tên `KINDLE_DISPATCH_TOKEN`, giá trị = token trên.
+
+Hoặc làm nút riêng trên màn hình chính điện thoại:
+
 iPhone – app **Phím tắt**, tạo phím tắt gồm 2 hành động *Get Contents of URL*:
 
 1. Đổi chế độ:
