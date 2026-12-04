@@ -31,7 +31,7 @@ LON = os.getenv("LON", "105.8542")
 SAMPLE = os.getenv("SAMPLE") == "1"
 OUT = os.getenv("OUT", "public/dashboard.png")
 HERE = os.path.dirname(os.path.abspath(__file__))
-HORIZON_DAYS = 90
+HORIZON_DAYS = 14
 NOW = datetime.now(VN)
 if os.getenv("FAKE_NOW"):
     NOW = datetime.fromisoformat(os.getenv("FAKE_NOW")).replace(tzinfo=VN)
@@ -451,7 +451,7 @@ def draw_events(c, evs, bottom):
     c.label("Sắp tới")
     rowh = int(54 * S)
     if not evs:
-        c.text(M, c.y, "Chưa có lịch trong 90 ngày tới", font(28), fill=MID)
+        c.text(M, c.y, f"Chưa có lịch trong {HORIZON_DAYS} ngày tới", font(28), fill=MID)
         c.y += rowh
         return
     for d, hm, title in evs:
