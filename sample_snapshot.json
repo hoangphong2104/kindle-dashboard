@@ -183,5 +183,16 @@
  },
  "generated_at": "2026-12-03T22:13:15.654824+07:00",
  "avg_lead_days": 7.0,
- "capital_in_stock": 8000000
+ "capital_in_stock": 8000000,
+ "claude_usage": {
+  "five_hour": {
+   "used_percentage": 23.5,
+   "resets_at": 1796374800
+  },
+  "seven_day": {
+   "used_percentage": 82.0,
+   "resets_at": 1796691600
+  },
+  "updated_at": "2026-12-04T09:05:00+07:00"
+ }
 }

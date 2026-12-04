@@ -8,6 +8,8 @@ Biến môi trường:
   LAT, LON           vị trí (mặc định Hà Nội)
   MODE               ép chế độ: thuong | ban_hang (để thử)
   SAMPLE=1           dữ liệu mẫu, không gọi mạng
+
+Mức dùng gói Claude (Pro / Max) do claude-statusline.sh trên máy gửi lên Supabase (xem README).
 """
 import json
 import os
@@ -335,6 +337,44 @@ def draw_coffee(c, cb):
     c.rule()
 
 
+THU = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]
+
+
+def draw_claude(c, cu):
+    """Mức dùng gói Claude (Pro / Max): phiên 5 giờ + tuần, % đã dùng và giờ reset (Grinder Shop CR-019).
+    Số do status line Claude Code gửi lên lần gần nhất - cửa sổ đã qua giờ reset thì ghi "đã reset"."""
+    if not cu or not (cu.get("five_hour") or cu.get("seven_day")):
+        return
+    M = c.M
+    upd = None
+    if cu.get("updated_at"):
+        upd = datetime.fromisoformat(cu["updated_at"].replace("Z", "+00:00")).astimezone(VN)
+    right = None
+    if upd and (NOW - upd) > timedelta(hours=1):
+        right = f"cập nhật {upd:%H:%M}" + ("" if upd.date() == TODAY else f" {upd:%d/%m}")
+    c.label("Claude", right)
+    lw, bw = int(190 * S), int(330 * S)
+    for name, key, weekly in (("Phiên 5 giờ", "five_hour", False), ("Tuần", "seven_day", True)):
+        win = cu.get(key)
+        if not win:
+            continue
+        pct = float(win.get("used_percentage") or 0)
+        at = datetime.fromtimestamp(int(win["resets_at"]), VN) if win.get("resets_at") else None
+        done = at is not None and at <= NOW
+        c.text(M, c.y, name, font(28, True), fill=DARK)
+        bh = int(24 * S)
+        c.bar(M + lw, c.y + int(6 * S), bw, bh, 0 if done else pct / 100)
+        if done:
+            txt = "đã reset"
+        else:
+            txt = f"{pct:.0f}%"
+            if at:
+                txt += " · reset " + (f"{at:%H:%M}" if not weekly or at.date() == TODAY else f"{THU[at.weekday()]} {at:%d/%m} {at:%H:%M}")
+        c.text(M + lw + bw + int(24 * S), c.y, txt, font(28, not done and pct >= 80), maxw=W - M - (M + lw + bw + int(24 * S)))
+        c.y += int(46 * S)
+    c.rule()
+
+
 def _recipe(cb, key):
     """Công thức 1 cách pha: espresso (key None) luôn có; pour / phin None khi chưa đặt."""
     if key is None:
@@ -566,6 +606,7 @@ def main():
     draw_header(c)
     if not business:
         draw_coffee(c, snap.get("coffee_bar"))
+        draw_claude(c, snap.get("claude_usage"))
     draw_weather(c, w, a, compact=business)
     draw_english(c)
     draw_events(c, evs, bottom=H - int(130 * S))

@@ -7,6 +7,7 @@ Kindle Paperwhite 4 (1072×1448) đặt ở quầy pha cà phê.
 - **Quầy cà phê**: hạt đang pha (lấy từ gói), thanh tuổi hạt (vùng xám = cửa sổ ngon), mỗi cách pha 1 dòng: công thức + cỡ xay từng cối (VD: Espresso 18g → 36g · 28s · 93°C · K Ultra 2.3 click · DF64 16; Pour over; Phin), báo khi đã bấm Hết túi, ghi chú chỉnh xay
 - **Mưa không?** 2 khung giờ sắp tới (sáng 6–9h / chiều tối 17–20h), nhiệt độ, AQI (+ "Đeo khẩu trang" khi > 150), giờ mặt trời mọc/lặn
 - **Sắp tới**: Google Calendar (pick, hẹn cà phê, ngày lễ, ngày giỗ) có đếm ngược
+- **Claude**: mức dùng gói Claude Pro / Max – phiên 5 giờ và tuần (% đã dùng + giờ reset), gửi lên từ status line của Claude Code
 - 1 câu tiếng Anh business mỗi ngày
 
 **Chế độ bán hàng** (bấm nút trên điện thoại): số liệu lấy thẳng từ Supabase của Grinder Shop
@@ -76,6 +77,32 @@ iPhone – app **Phím tắt**, tạo phím tắt gồm 2 hành động *Get Con
 3. *Show Notification* (kết quả của bước 1 là `"ban_hang"` hoặc `"thuong"`) → Add to Home Screen.
 
 Android: app **HTTP Shortcuts** làm tương tự (2 request liên tiếp). Bấm xong khoảng 1–3 phút Kindle đổi.
+
+## Bước 4b – Mức dùng gói Claude (Pro / Max) lên Kindle
+
+Gói Claude không có API chính thức để đọc % đã dùng. Claude Code thì đưa số này cho **status line** (thanh trạng thái)
+của nó, nên script `claude-statusline.sh` vừa hiện thanh trạng thái, vừa gửi số lên Supabase để Kindle vẽ.
+Số chỉ cập nhật khi bạn đang dùng Claude Code (sau câu trả lời đầu tiên của phiên); Kindle ghi "cập nhật hh:mm" khi số đã cũ.
+
+1. Cần `jq` và `curl` (macOS 15 trở lên có sẵn cả hai; bản cũ hơn: `brew install jq`).
+2. Chép script về máy:
+   ```bash
+   mkdir -p ~/.claude && curl -fsSL https://raw.githubusercontent.com/hoangphong2104/kindle-dashboard/main/claude-statusline.sh -o ~/.claude/kindle-statusline.sh && chmod +x ~/.claude/kindle-statusline.sh
+   ```
+3. Tạo `~/.config/kindle-dashboard/claude.env` (giống 3 secret của bước 2):
+   ```
+   SUPABASE_URL=https://xxxx.supabase.co
+   SUPABASE_KEY=sb_publishable_...
+   KINDLE_TOKEN=...
+   ```
+4. Thêm vào `~/.claude/settings.json`:
+   ```json
+   { "statusLine": { "type": "command", "command": "~/.claude/kindle-statusline.sh" } }
+   ```
+   Đã có status line riêng thì gọi script này từ status line của bạn (nó đọc JSON từ stdin, in 1 dòng).
+5. Mở Claude Code, hỏi 1 câu → Kindle hiện khối **Claude** ở lần vẽ kế tiếp (~15 phút).
+
+Script gửi tối đa 1 lần / 2 phút khi số đổi (30 phút khi số giữ nguyên), chạy nền nên không làm chậm Claude Code.
 
 ## Bước 5 – Kindle
 
