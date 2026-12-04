@@ -84,9 +84,28 @@ def weather():
         return {"temp": 19, "code": 3, "sunrise": "06:24", "sunset": "17:16"}
     u = (f"https://api.open-meteo.com/v1/forecast?latitude={LAT}&longitude={LON}"
          "&current=temperature_2m,weather_code&daily=sunrise,sunset&timezone=Asia%2FBangkok&forecast_days=1")
-    j = json.loads(http(u))
+    try:
+        j = json.loads(http(u))
+    except Exception as e:  # Open-Meteo đôi lúc timeout từ máy GitHub ⇒ dự phòng MET Norway (không có giờ mặt trời)
+        print(f"[warn] open-meteo: {e} - dùng MET Norway")
+        return weather_met()
     return {"temp": round(j["current"]["temperature_2m"]), "code": j["current"]["weather_code"],
             "sunrise": j["daily"]["sunrise"][0][-5:], "sunset": j["daily"]["sunset"][0][-5:]}
+
+
+MET_DESC = {"clearsky": "Trời quang", "fair": "Ít mây", "partlycloudy": "Có mây", "cloudy": "Nhiều mây", "fog": "Sương mù",
+            "lightrain": "Mưa nhỏ", "rain": "Mưa vừa", "heavyrain": "Mưa to", "lightrainshowers": "Mưa rào nhẹ",
+            "rainshowers": "Mưa rào", "heavyrainshowers": "Mưa rào to", "drizzle": "Mưa phùn"}
+
+
+def weather_met():
+    u = f"https://api.met.no/weatherapi/locationforecast/2.0/compact?lat={float(LAT):.4f}&lon={float(LON):.4f}"
+    j = json.loads(http(u, headers={"User-Agent": "kindle-dashboard github.com/hoangphong2104/kindle-dashboard"}))
+    ts = j["properties"]["timeseries"][0]["data"]
+    sym = (ts.get("next_1_hours") or ts.get("next_6_hours") or {}).get("summary", {}).get("symbol_code", "")
+    base = sym.split("_")[0]
+    desc = "Dông" if "thunder" in base else MET_DESC.get(base, "")
+    return {"temp": round(ts["instant"]["details"]["air_temperature"]), "code": None, "desc": desc}
 
 
 def aqi():
@@ -408,7 +427,7 @@ def draw_weather(c, w, a, compact=False):
     big = font(48 if compact else 56, True)
     if w:
         x = M + c.text(M, c.y, f"{w['temp']}°", big)
-        c.text(x + int(20 * S), c.y + int((14 if compact else 18) * S), WMO.get(w['code'], ''), font(34))
+        c.text(x + int(20 * S), c.y + int((14 if compact else 18) * S), w.get('desc') or WMO.get(w['code'], ''), font(34))
         if w.get("sunrise"):
             c.text(W - M, c.y + int((18 if compact else 22) * S), f"☀ {w['sunrise']}–{w['sunset']}", font(26), fill=DARK, right=True)
     else:
