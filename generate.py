@@ -614,7 +614,11 @@ def main():
     c.text(W - c.M, H - int(34 * S), f"cập nhật {NOW:%H:%M}", font(20), fill=LIGHT, right=True)
     os.makedirs(os.path.dirname(OUT) or ".", exist_ok=True)
     c.img.save(OUT, optimize=True)
-    print(f"Đã lưu {OUT} – chế độ {mode}")
+    rm, cu = snap.get("reminders") or {}, snap.get("claude_usage") or {}
+    print(f"Đã lưu {OUT} – chế độ {mode} · dữ liệu app: {'có' if snap else 'KHÔNG (token sai / lỗi mạng?)'}"
+          f" · nhắc việc: {len(rm.get('items') or []) if rm else 'chưa gửi'}"
+          f"{' (gửi lúc ' + rm['updated_at'][:16] + ' UTC)' if rm.get('updated_at') else ''}"
+          f" · Claude: {'có' if cu else 'chưa gửi'}")
 
 
 if __name__ == "__main__":
