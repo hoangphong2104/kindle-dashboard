@@ -459,7 +459,7 @@ def draw_reminders(c, rm, limit=4):
         d = date.fromisoformat(it["due"]) if it.get("due") else None
         late = d is not None and (d < TODAY or (d == TODAY and it.get("time") and it["time"] < f"{NOW:%H:%M}"))
         near = d is not None and (d - TODAY).days <= 0
-        lab = "Quá hạn" if late else (day_label(d) if d else "")
+        lab = "Quá hạn" if late else ("" if not d else (day_label(d) if (d - TODAY).days < 60 else f"{d:%d/%m/%Y}"))
         c.text(M, c.y, lab, font(28, near), fill=BLACK if near else DARK)
         rt = it.get("time") if (it.get("time") and (d - TODAY).days <= 1) else (it.get("list") or "")
         rw = c.text(W - M, c.y + int(2 * S), rt, font(26, near), fill=BLACK if near else MID, right=True) if rt else 0
