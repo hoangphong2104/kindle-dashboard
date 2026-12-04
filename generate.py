@@ -13,6 +13,8 @@ Mức dùng gói Claude (Pro / Max) do claude-statusline.sh trên máy gửi lê
 """
 import json
 import os
+import time
+import urllib.error
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
 
@@ -52,9 +54,15 @@ def font(size, bold=False):
 
 def http(url, data=None, headers=None):
     h = {"User-Agent": "kindle-dashboard", **(headers or {})}
-    req = urllib.request.Request(url, data=data, headers=h)
-    with urllib.request.urlopen(req, timeout=25) as r:
-        return r.read()
+    for attempt in range(3):   # máy chủ thời tiết hay timeout lúc bắt tay TLS ⇒ thử lại 2 lần
+        try:
+            req = urllib.request.Request(url, data=data, headers=h)
+            with urllib.request.urlopen(req, timeout=20) as r:
+                return r.read()
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if attempt == 2:
+                raise
+            time.sleep(3)
 
 
 def safe(fn, default=None):
@@ -120,7 +128,8 @@ def events():
                         continue
                     out.append((st.date(), st.strftime("%H:%M"), title))
                 else:
-                    out.append((st, None, title))
+                    # sự kiện cả ngày kéo dài nhiều ngày, đã bắt đầu trước hôm nay ⇒ coi như hôm nay
+                    out.append((max(st, TODAY), None, title))
         except Exception as e:
             print(f"[warn] lịch: {e}")
     seen, uniq = set(), []
