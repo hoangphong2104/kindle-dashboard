@@ -112,11 +112,10 @@ Script gửi tối đa 1 lần / 2 phút khi số đổi (30 phút khi số gi�
    ```sh
    curl -s -o "$1" "https://<tên-github>.github.io/kindle-dashboard/<DASH_PATH>/dashboard.png?t=$(date +%s)"
    ```
-   Lịch làm mới ~2–5 phút/lần khoảng 6h–23h. Phần này tuỳ model/firmware, làm tới đâu hỏi tới đó.
+   Ảnh mới được vẽ 15 phút/lần, nên Kindle chỉ cần tải 15 phút/lần khoảng 6h–23h (tải dày hơn chỉ tốn pin). Phần này tuỳ model/firmware, làm tới đâu hỏi tới đó.
 
 ---
 
 ### Lưu ý
 - GitHub tắt lịch chạy nếu repo không có thay đổi 60 ngày → vào Actions bấm *Enable workflow* (có email báo trước).
-- "Còn ~x shot" là **ước tính** theo `shots_per_day` × `dose_g` kể từ `opened_at`; mở túi mới thì sửa `opened_at`, `bag_g`, `roast_date`.
 - Thử giao diện: `SAMPLE=1 python generate.py` (thêm `MODE=ban_hang` để xem chế độ bán hàng, `FAKE_NOW=2026-12-08T07:30` để giả giờ).
