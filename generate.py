@@ -298,23 +298,43 @@ def draw_coffee(c, cb):
             c.text(bx + bw * d / span, by + bh + int(4 * S), lbl, font(20), fill=MID, center=d > 0)
         c.y = by + bh + int(36 * S)
 
-    # Dòng 3: công thức
-    parts = [f"{_n(cb.get('dose_g'))}g → {_n(cb.get('yield_g'))}g", f"{cb.get('time_s') or '—'}s",
-             f"{_n(cb.get('temp_c'))}°C"]
-    if cb.get("grinder"):
-        parts.append(f"{cb['grinder']} {cb.get('grind_setting') or ''}".strip())
-    c.text(M, c.y, "  ·  ".join(parts), font(34, True), maxw=W - 2 * M)
-    c.y += int(52 * S)
+    # Dòng 3+: mỗi cách pha 1 dòng (Grinder Shop CR-017) - "Espresso  18g → 36g · 28s · 93°C · K Ultra 2.3 click · DF64 16".
+    # grind = [{brew, grinder, setting}] cho loại hạt đang pha; snapshot cũ chưa có grind ⇒ dùng grinder + grind_setting như trước.
+    grind = cb.get("grind")
+    if grind is None and cb.get("grinder"):
+        grind = [{"brew": "Espresso", "grinder": cb["grinder"], "setting": cb.get("grind_setting") or ""}]
+    grind = grind or []
+    lx = M + int(170 * S)
+    for brew, key in (("Espresso", None), ("Pour over", "pour"), ("Phin", "phin")):
+        rec = _recipe(cb, key)
+        gs = [f"{x.get('grinder', '')} {x.get('setting', '')}".strip() for x in grind
+              if (x.get("brew") or "Espresso").strip().lower() == brew.lower()]
+        if key and not rec and not gs:
+            continue
+        c.text(M, c.y, brew, font(28, True), fill=DARK)
+        f, avail = font(32, key is None), W - M - lx
+        one = "  ·  ".join(p for p in [rec] + gs if p) or "—"
+        if rec and gs and c.g.textlength(one, font=f) > avail:
+            # dài quá: công thức 1 dòng, cỡ xay các cối xuống dòng dưới (không cắt mất cối)
+            c.text(lx, c.y - int(4 * S), rec, f, maxw=avail)
+            c.y += int(44 * S)
+            c.text(lx, c.y - int(4 * S), "  ·  ".join(gs), font(30), maxw=avail)
+        else:
+            c.text(lx, c.y - int(4 * S), one, f, maxw=avail)
+        c.y += int(48 * S)
+    c.y += int(4 * S)
 
     # Dòng 4: còn bao nhiêu shot + ghi chú chỉnh xay
     x = M
-    if cb.get("bag_g") and cb.get("opened_at"):
+    if cb.get("finished_at"):
+        x += c.pill(x, c.y - int(4 * S), "Hết túi · chọn gói mới trong app", font(24, True)) + int(16 * S)
+    elif cb.get("bag_g") and cb.get("opened_at"):
         used_days = max(0, (TODAY - date.fromisoformat(cb["opened_at"])).days)
         dose = float(cb.get("dose_g") or 18)
         per_day = float(cb.get("shots_per_day") or 2)
         shots_left = max(0, int((float(cb["bag_g"]) - used_days * per_day * dose) // dose))
         if shots_left == 0:
-            x += c.pill(x, c.y - int(4 * S), "Hết hạt? Cập nhật túi mới", font(24, True)) + int(16 * S)
+            x += c.pill(x, c.y - int(4 * S), "Hết hạt? Bấm Hết túi trong app", font(24, True)) + int(16 * S)
         else:
             txt = f"còn ~{shots_left} shot · ~{max(1, round(shots_left / per_day))} ngày"
             if shots_left <= per_day * 3:
@@ -325,6 +345,24 @@ def draw_coffee(c, cb):
         c.text(x, c.y, "✎ " + cb["note"], font(26), fill=DARK, maxw=W - M - x)
     c.y += int(44 * S)
     c.rule()
+
+
+def _recipe(cb, key):
+    """Công thức 1 cách pha: espresso (key None) luôn có; pour / phin None khi chưa đặt."""
+    if key is None:
+        return f"{_n(cb.get('dose_g'))}g → {_n(cb.get('yield_g'))}g · {cb.get('time_s') or '—'}s · {_n(cb.get('temp_c'))}°C"
+    dose, water, t, temp = (cb.get(f"{key}_{k}") for k in ("dose_g", "water_g", "time_s", "temp_c"))
+    if dose is None and water is None and t is None and temp is None:
+        return None
+    parts = []
+    if dose is not None or water is not None:
+        parts.append(f"{_n(dose)}g / {_n(water)}g nước")
+    if t is not None:
+        t = int(t)
+        parts.append(f"{t // 60}:{t % 60:02d}" if t >= 60 else f"{t}s")
+    if temp is not None:
+        parts.append(f"{_n(temp)}°C")
+    return " · ".join(parts)
 
 
 def _n(v):
