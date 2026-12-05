@@ -541,11 +541,11 @@ def draw_english(c):
             phrases = json.load(f)
     except Exception:
         return
-    en, vi = phrases[TODAY.toordinal() % len(phrases)]
+    en, _vi = phrases[TODAY.toordinal() % len(phrases)]
     y = H - int(108 * S)
     c.g.rectangle([c.M, y - int(14 * S), W - c.M, y - int(12 * S)], fill=LIGHT)
     c.text(c.M, y, f"“{en}”", font(28, True), maxw=W - 2 * c.M)
-    c.text(c.M, y + int(38 * S), vi, font(24), fill=DARK, maxw=W * 0.7)
+    # Dòng nghĩa tiếng Việt bỏ đi: chỗ đó Kindle in mức pin ("Battery xx%")
 
 
 # ---------------- Chế độ bán hàng ----------------
