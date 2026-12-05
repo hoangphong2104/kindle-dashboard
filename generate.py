@@ -479,7 +479,7 @@ def draw_reminders(c, rm, limit=4):
     right = f"+{more} việc nữa" if more > 0 else None
     if rm.get("updated_at"):
         upd = datetime.fromisoformat(rm["updated_at"].replace("Z", "+00:00")).astimezone(VN)
-        if (NOW - upd) > timedelta(hours=12):
+        if (NOW - upd) > timedelta(hours=26):   # phím tắt chạy mỗi tối 22:00
             right = ((right + " · ") if right else "") + f"cập nhật {upd:%d/%m %H:%M}"
     c.label("Nhắc việc", right)
     rowh = int(50 * S)

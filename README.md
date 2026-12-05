@@ -139,9 +139,9 @@ lên Supabase. Kindle hiện khối **Nhắc việc**: 4 việc đầu (quá h�
 **Tự chạy** (Phím tắt → Tự động hoá → +):
 - **Ứng dụng** → Lời nhắc → **Đã đóng** (Is Closed) → *Chạy ngay* (Run Immediately) → chọn phím tắt trên.
   Mỗi lần thêm / xong việc rồi thoát app Lời nhắc là Kindle có số mới ở lần vẽ kế tiếp (~15 phút).
-- Thêm **Thời gian trong ngày** 6:00 hằng ngày (Chạy ngay) để "Quá hạn / Hôm nay" luôn đúng buổi sáng.
+- Thêm **Thời gian trong ngày** 22:00 hằng ngày (Chạy ngay) để danh sách được gửi lại mỗi tối (lời nhắc lặp, việc thêm từ máy khác). "Quá hạn / Hôm nay" Kindle tự tính theo ngày nên luôn đúng.
 
-Kindle ghi "cập nhật dd/mm hh:mm" khi danh sách cũ hơn 12 giờ. Hết việc ⇒ gửi danh sách rỗng ⇒ khối Nhắc việc tự ẩn.
+Kindle ghi "cập nhật dd/mm hh:mm" khi danh sách cũ hơn 26 giờ. Hết việc ⇒ gửi danh sách rỗng ⇒ khối Nhắc việc tự ẩn.
 
 ## Bước 5 – Kindle
 
