@@ -474,7 +474,12 @@ def draw_reminders(c, rm, limit=4):
     Quá hạn / hôm nay in đậm; có hạn xếp trước, không hạn sau; quá `limit` thì ghi "+N việc nữa"."""
     if not rm or not rm.get("items"):
         return
-    M, items = c.M, rm["items"]
+    # Chỉ việc quá hạn + có hạn trong HORIZON_DAYS ngày tới (giống Sắp tới); việc không hạn / hạn xa không hiện.
+    items = [it for it in rm["items"]
+             if it.get("due") and (date.fromisoformat(it["due"]) - TODAY).days <= HORIZON_DAYS]
+    if not items:
+        return
+    M = c.M
     more = len(items) - limit
     right = f"+{more} việc nữa" if more > 0 else None
     if rm.get("updated_at"):
