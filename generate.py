@@ -506,6 +506,8 @@ def draw_reminders(c, rm, limit=4):
             right = ((right + " · ") if right else "") + f"cập nhật {upd:%d/%m %H:%M}"
     c.label("Nhắc việc", right)
     rowh = int(50 * S)
+    # không việc nào có hạn ⇒ bỏ cột ngày, tên việc dùng cả bề ngang
+    has_due = any(it.get("due") for it in items[:limit])
     for it in items[:limit]:
         d = date.fromisoformat(it["due"]) if it.get("due") else None
         late = d is not None and (d < TODAY or (d == TODAY and it.get("time") and it["time"] < f"{NOW:%H:%M}"))
@@ -514,7 +516,7 @@ def draw_reminders(c, rm, limit=4):
         c.text(M, c.y, lab, font(28, near), fill=BLACK if near else DARK)
         rt = it.get("time") if (it.get("time") and (d - TODAY).days <= 1) else (it.get("list") or "")
         rw = c.text(W - M, c.y + int(2 * S), rt, font(26, near), fill=BLACK if near else MID, right=True) if rt else 0
-        x = M + int(210 * S)
+        x = M + int(210 * S) if has_due else M
         c.text(x, c.y, it["title"], font(30, near), maxw=W - M - rw - x - int(16 * S))
         c.y += rowh
     c.rule()
