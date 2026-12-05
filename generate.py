@@ -203,11 +203,13 @@ def pct_change(cur, prev):
 
 
 class Canvas:
-    def __init__(self):
+    def __init__(self, extra=0):
         self.img = Image.new("L", (W, H), 255)
         self.g = ImageDraw.Draw(self.img)
         self.M = int(48 * S)
         self.y = int(36 * S)
+        self.extra = extra   # khoảng trống thêm sau mỗi đường kẻ (chia đều chỗ trống còn lại)
+        self.rules = 0
 
     def text(self, x, y, s, f, fill=BLACK, right=False, center=False, maxw=None):
         s = str(s)
@@ -230,7 +232,8 @@ class Canvas:
 
     def rule(self, thick=3, gap=26):
         self.g.rectangle([self.M, self.y, W - self.M, self.y + int(thick * S)], fill=BLACK)
-        self.y += int(gap * S)
+        self.y += int(gap * S) + self.extra
+        self.rules += 1
 
     def label(self, s, right_text=None):
         self.text(self.M, self.y, s.upper(), font(22, True), fill=MID)
@@ -287,7 +290,10 @@ def draw_header(c):
         w = c.pill(M, c.y, note, font(26, True))
         c.text(M + w + int(16 * S), c.y + int(6 * S), gtxt, font(24), fill=DARK, maxw=W - 2 * M - w - int(16 * S))
     else:
-        c.text(M, c.y + int(4 * S), gtxt, font(24), fill=DARK)
+        fs = 24   # khi phóng to mà dài quá thì thu nhỏ chữ cho vừa thay vì cắt mất giờ tốt
+        while fs > 16 and c.g.textlength(gtxt, font=font(fs)) > W - 2 * M:
+            fs -= 1
+        c.text(M, c.y + int(4 * S), gtxt, font(fs), fill=DARK, maxw=W - 2 * M)
     c.y += int(52 * S)
     c.rule()
 
@@ -374,7 +380,19 @@ def draw_claude(c, cu):
     if upd and (NOW - upd) > timedelta(hours=1):
         right = f"cập nhật {upd:%H:%M}" + ("" if upd.date() == TODAY else f" {upd:%d/%m}")
     c.label("Claude", right)
-    lw, bw = int(190 * S), int(330 * S)
+    lw = int(190 * S)
+    rows = []
+    for name, key, weekly in (("Phiên 5 giờ", "five_hour", False), ("Tuần", "seven_day", True)):
+        win = cu.get(key)
+        if win:
+            pct = float(win.get("used_percentage") or 0)
+            at = datetime.fromtimestamp(int(win["resets_at"]), VN) if win.get("resets_at") else None
+            done = at is not None and at <= NOW
+            txt = "đã reset" if done else f"{pct:.0f}%" + (
+                (" · reset " + (f"{at:%H:%M}" if not weekly or at.date() == TODAY else f"{THU[at.weekday()]} {at:%d/%m} {at:%H:%M}")) if at else "")
+            rows.append(c.g.textlength(txt, font=font(28, True)))
+    # thanh dài tối đa 330 (cỡ gốc) nhưng nhường chỗ cho chữ bên phải khi phóng to
+    bw = int(max(120 * S, min(330 * S, W - 2 * M - lw - int(24 * S) - max(rows or [0]))))
     for name, key, weekly in (("Phiên 5 giờ", "five_hour", False), ("Tuần", "seven_day", True)):
         win = cu.get(key)
         if not win:
@@ -626,12 +644,20 @@ def fmt_int(v):
     return f"{float(v):,.0f}".replace(",", ".")
 
 
-def main():
-    w, a, evs, snap = safe(weather), safe(aqi), safe(events, []), safe(snapshot, {}) or {}
-    mode = os.getenv("MODE") or snap.get("mode", "thuong")
-    business = mode == "ban_hang"
+ZOOM_MAX = float(os.getenv("ZOOM_MAX", 1.4))   # phóng to tối đa khi ít thông tin
+FOOTER = 130                                     # phần câu tiếng Anh + "cập nhật" ở đáy (cỡ gốc)
 
-    c = Canvas()
+
+def set_zoom(z):
+    """Đổi hệ số phóng to: mọi cỡ chữ / khoảng cách đều nhân S nên chỉ cần đổi S và xoá cache font."""
+    global S
+    S = W / 1072 * z
+    _fc.clear()
+
+
+def compose(snap, w, a, evs, mode, extra=0, bottom=None):
+    business = mode == "ban_hang"
+    c = Canvas(extra)
     if business:
         draw_business(c, snap)
     draw_header(c)
@@ -642,7 +668,34 @@ def main():
     if not business:
         draw_reminders(c, snap.get("reminders"))
     draw_english(c)
-    draw_events(c, evs, bottom=H - int(130 * S))
+    draw_events(c, evs, bottom=H - int(FOOTER * S) if bottom is None else bottom)
+    return c
+
+
+def main():
+    w, a, evs, snap = safe(weather), safe(aqi), safe(events, []), safe(snapshot, {}) or {}
+    mode = os.getenv("MODE") or snap.get("mode", "thuong")
+
+    # Ít thông tin ⇒ phóng to cho đầy màn hình: đo chiều cao nội dung ở cỡ gốc (không cắt lịch),
+    # phóng to tới khi vừa (tối đa ZOOM_MAX), rồi chia đều chỗ trống còn lại vào các khoảng giữa khối.
+    NOLIMIT = 10 ** 6
+    z = 1.0
+    set_zoom(z)
+    c = compose(snap, w, a, evs, mode, bottom=NOLIMIT)
+    if c.y < H - int(FOOTER * S):
+        z = max(1.0, min(ZOOM_MAX, H / (c.y + FOOTER * S)))
+        set_zoom(z)
+        c = compose(snap, w, a, evs, mode, bottom=NOLIMIT)
+        while z > 1.0 and c.y > H - int(FOOTER * S):   # chữ xuống dòng khi to ra ⇒ lùi dần cho vừa
+            z = max(1.0, z - 0.03)
+            set_zoom(z)
+            c = compose(snap, w, a, evs, mode, bottom=NOLIMIT)
+        spare = H - int(FOOTER * S) - c.y
+        extra = max(0, spare // (c.rules + 1)) if spare > 0 else 0
+        c = compose(snap, w, a, evs, mode, extra=extra)
+    else:
+        c = compose(snap, w, a, evs, mode)
+    print(f"Phóng to ×{z:.2f}")
 
     c.text(W - c.M, H - int(34 * S), f"cập nhật {NOW:%H:%M}", font(20), fill=LIGHT, right=True)
     os.makedirs(os.path.dirname(OUT) or ".", exist_ok=True)
