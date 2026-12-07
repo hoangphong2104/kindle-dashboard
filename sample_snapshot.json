@@ -157,7 +157,7 @@
   "grind": [
    {
     "brew": "Espresso",
-    "grinder": "K Ultra",
+    "grinder": "M47P-001 Kinu M47 Phoenix",
     "kind": "coi",
     "setting": "2.3 click"
    },

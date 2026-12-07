@@ -12,6 +12,7 @@ Biến môi trường:
 Mức dùng gói Claude (Pro / Max) do claude-statusline.sh trên máy gửi lên Supabase (xem README).
 """
 import json
+import re
 import os
 import time
 import urllib.error
@@ -350,20 +351,17 @@ def draw_coffee(c, cb):
     lx = M + int(170 * S)
     for brew, key in (("Espresso", None), ("Pour over", "pour"), ("Phin", "phin")):
         rec = _recipe(cb, key)
-        gs = [f"{x.get('grinder', '')} {x.get('setting', '')}".strip() for x in grind
-              if (x.get("brew") or "Espresso").strip().lower() == brew.lower()]
+        # mỗi cối / máy xay 1 dòng: tên (bỏ mã cối trong kho "M47P-001 ") + "grind" + cỡ xay
+        gs = [f"{re.sub(r'^[A-Z0-9]{1,8}-[0-9]{2,4}\s+', '', x.get('grinder') or '').strip()}  grind {x.get('setting', '')}".strip()
+              for x in grind if (x.get("brew") or "Espresso").strip().lower() == brew.lower()]
         if key and not rec and not gs:
             continue
         c.text(M, c.y, brew, font(28, True), fill=DARK)
         f, avail = font(32, key is None), W - M - lx
-        one = "  ·  ".join(p for p in [rec] + gs if p) or "—"
-        if rec and gs and c.g.textlength(one, font=f) > avail:
-            # dài quá: công thức 1 dòng, cỡ xay các cối xuống dòng dưới (không cắt mất cối)
-            c.text(lx, c.y - int(4 * S), rec, f, maxw=avail)
-            c.y += int(44 * S)
-            c.text(lx, c.y - int(4 * S), "  ·  ".join(gs), font(30), maxw=avail)
-        else:
-            c.text(lx, c.y - int(4 * S), one, f, maxw=avail)
+        c.text(lx, c.y - int(4 * S), rec or "—", f, maxw=avail)
+        for g in gs:
+            c.y += int(42 * S)
+            c.text(lx, c.y - int(4 * S), g, font(30), maxw=avail)
         c.y += int(48 * S)
     c.y += int(4 * S)
 
@@ -479,8 +477,10 @@ def day_label(d):
 
 def draw_events(c, evs, bottom):
     M = c.M
-    c.label("Upcoming")
     rowh = int(54 * S)
+    if c.y + int(40 * S) + rowh > bottom:   # không đủ chỗ cho tiêu đề + 1 dòng ⇒ bỏ khối (tránh đè lên câu cuối trang)
+        return
+    c.label("Upcoming")
     if not evs:
         c.text(M, c.y, f"Nothing in the next {HORIZON_DAYS} days", font(28), fill=MID)
         c.y += rowh
