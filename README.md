@@ -143,6 +143,19 @@ lên Supabase. Kindle hiện khối **Nhắc việc**: việc không hạn, vi�
 
 Kindle ghi "cập nhật dd/mm hh:mm" khi danh sách cũ hơn 26 giờ. Hết việc ⇒ gửi danh sách rỗng ⇒ khối Nhắc việc tự ẩn.
 
+## Bước 4d – Nhập tay mức dùng Claude bằng phím tắt iPhone
+
+Khi chủ yếu chat trên web / app (status line không chạy): mở **claude.ai → Settings → Usage**, xem % rồi chạy phím tắt này.
+
+1. **Ask for Input** – Input Type: **Number**, Prompt: `Phiên 5 giờ (%)`
+2. **Ask for Input** – Input Type: **Number**, Prompt: `Tuần (%)`
+3. **Get Contents of URL** – URL `https://<project>.supabase.co/rest/v1/rpc/kindle_set_claude_usage`, Method **POST**,
+   Header `apikey` = publishable key, Request Body **JSON**: `p_token` (Text) = KINDLE_TOKEN,
+   `p_five_pct` (Number) = *Provided Input* của bước 1, `p_week_pct` (Number) = *Provided Input* của bước 2.
+4. (tuỳ chọn) **Show Notification**: `Đã gửi Claude usage`.
+
+Không có giờ reset ⇒ Kindle chỉ hiện %. Bấm "Cập nhật Kindle ngay" trong app để vẽ lại luôn.
+
 ## Bước 5 – Kindle
 
 1. **Giữ Kindle ở chế độ máy bay** tới khi jailbreak xong.
