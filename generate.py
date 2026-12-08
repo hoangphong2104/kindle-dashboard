@@ -32,7 +32,8 @@ LON = os.getenv("LON", "105.8542")
 SAMPLE = os.getenv("SAMPLE") == "1"
 OUT = os.getenv("OUT", "public/dashboard.png")
 HERE = os.path.dirname(os.path.abspath(__file__))
-HORIZON_DAYS = 14
+HORIZON_DAYS = 21          # Upcoming: lịch Google 3 tuần tới
+REMINDER_DAYS = 14         # Reminders: việc có hạn trong 2 tuần tới
 NOW = datetime.now(VN)
 if os.getenv("FAKE_NOW"):
     NOW = datetime.fromisoformat(os.getenv("FAKE_NOW")).replace(tzinfo=VN)
@@ -505,9 +506,9 @@ def draw_reminders(c, rm, limit=4):
     Quá hạn / hôm nay in đậm; có hạn xếp trước, không hạn sau; quá `limit` thì ghi "+N việc nữa"."""
     if not rm or not rm.get("items"):
         return
-    # Hiện việc không hạn + việc quá hạn / có hạn trong HORIZON_DAYS ngày tới; chỉ ẩn việc có hạn xa.
+    # Hiện việc không hạn + việc quá hạn / có hạn trong REMINDER_DAYS ngày tới; chỉ ẩn việc có hạn xa.
     items = [it for it in rm["items"]
-             if not it.get("due") or (date.fromisoformat(it["due"]) - TODAY).days <= HORIZON_DAYS]
+             if not it.get("due") or (date.fromisoformat(it["due"]) - TODAY).days <= REMINDER_DAYS]
     if not items:
         return
     M = c.M
