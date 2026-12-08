@@ -33,7 +33,7 @@ SAMPLE = os.getenv("SAMPLE") == "1"
 OUT = os.getenv("OUT", "public/dashboard.png")
 HERE = os.path.dirname(os.path.abspath(__file__))
 HORIZON_DAYS = 21          # Upcoming: lịch Google 3 tuần tới
-REMINDER_DAYS = 14         # Reminders: việc có hạn trong 2 tuần tới
+REMINDER_DAYS = 21         # Reminders: việc có hạn trong 3 tuần tới
 NOW = datetime.now(VN)
 if os.getenv("FAKE_NOW"):
     NOW = datetime.fromisoformat(os.getenv("FAKE_NOW")).replace(tzinfo=VN)
@@ -400,7 +400,7 @@ def draw_claude(c, cu):
             pct = float(win.get("used_percentage") or 0)
             at = datetime.fromtimestamp(int(win["resets_at"]), VN) if win.get("resets_at") else None
             done = at is not None and at <= NOW
-            txt = "reset" if done else f"{pct:.0f}%" + (
+            txt = "reset · no new data" if done else f"{pct:.0f}%" + (
                 (" · reset " + (f"{at:%H:%M}" if not weekly or at.date() == TODAY else f"{THU[at.weekday()]} {dm(at)} {at:%H:%M}")) if at else "")
             rows.append(c.g.textlength(txt, font=font(28, True)))
     # thanh dài tối đa 330 (cỡ gốc) nhưng nhường chỗ cho chữ bên phải khi phóng to
@@ -415,8 +415,8 @@ def draw_claude(c, cu):
         c.text(M, c.y, name, font(28, True), fill=DARK)
         bh = int(24 * S)
         c.bar(M + lw, c.y + int(6 * S), bw, bh, 0 if done else pct / 100)
-        if done:
-            txt = "reset"
+        if done:   # đã qua giờ reset mà chưa có số mới (chưa dùng Claude Code trong Terminal) ⇒ không biết % mới
+            txt = "reset · no new data"
         else:
             txt = f"{pct:.0f}%"
             if at:

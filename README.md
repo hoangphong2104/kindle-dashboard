@@ -116,7 +116,7 @@ Script gửi tối đa 1 lần / 2 phút khi số đổi (30 phút khi số gi�
 ## Bước 4c – Lời nhắc (Reminders) iPhone lên Kindle
 
 Apple không cho đọc Lời nhắc từ ngoài iPhone, nên dùng app **Phím tắt** (Shortcuts) trên iPhone gửi danh sách việc chưa xong
-lên Supabase. Kindle hiện khối **Nhắc việc**: việc không hạn, việc quá hạn và có hạn trong 2 tuần tới (hạn xa hơn không hiện), 4 việc đầu (quá hạn / hôm nay in đậm), còn lại ghi "+N việc nữa".
+lên Supabase. Kindle hiện khối **Nhắc việc**: việc không hạn, việc quá hạn và có hạn trong 3 tuần tới (hạn xa hơn không hiện), 4 việc đầu (quá hạn / hôm nay in đậm), còn lại ghi "+N việc nữa".
 
 **Tạo phím tắt** (Phím tắt → + → đặt tên "Nhắc việc lên Kindle"):
 
