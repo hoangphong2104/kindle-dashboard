@@ -156,6 +156,17 @@ Khi chủ yếu chat trên web / app (status line không chạy): mở **claude.
 
 Không có giờ reset ⇒ Kindle chỉ hiện %. Bấm "Cập nhật Kindle ngay" trong app để vẽ lại luôn.
 
+## Bước 4e – Mac tự gửi Claude usage (không cần mở Claude Code)
+
+Job launchd chạy **mỗi giờ khi Mac đang thức** + ngay khi đăng nhập / máy thức dậy: mở Claude Code ẩn, hỏi 1 câu rất ngắn
+bằng Haiku ⇒ status line (Bước 4b, phải cài trước) gửi số lên Kindle. Tốn rất ít usage. Cài (Terminal, 1 lần):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/hoangphong2104/kindle-dashboard/main/install-claude-ping.sh | bash
+```
+
+Nhật ký: `/tmp/kindle-claude-ping.log`. Gỡ: `launchctl bootout gui/$(id -u)/com.grindershop.kindle-claude-usage`.
+
 ## Bước 5 – Kindle
 
 1. **Giữ Kindle ở chế độ máy bay** tới khi jailbreak xong.
