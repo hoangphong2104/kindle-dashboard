@@ -11,11 +11,16 @@ dir="$HOME/.cache/kindle-claude-ping"; mkdir -p "$dir"; cd "$dir" || exit 0
 rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/kindle-claude-usage"   # bỏ giới hạn 2 phút của status line ⇒ lần này chắc chắn gửi
 /usr/bin/expect <<'EXP'
 log_user 0
+encoding system utf-8
 set timeout 45
 spawn claude --model haiku "Reply with one word."
-# Thư mục lạ lần đầu ⇒ Claude Code hỏi có tin thư mục không ⇒ Enter (chọn mặc định: Yes)
+# Thư mục lạ lần đầu ⇒ Claude Code hỏi có tin thư mục không. Mặc định giờ là "No, exit" ⇒ phải chọn "Yes":
+# đợi tới chữ "confirm" rồi mũi tên xuống (sang Yes) và Enter.
 expect {
-  -re {(?i)trust} { send "\r"; exp_continue }
+  -re {confirm} {
+    # Phím mũi tên xuống ở chế độ "application cursor" (\033OB) - dạng \033[B bị hiểu là Esc ⇒ huỷ
+    sleep 1; send "\033OB"; sleep 1; send "\r"; sleep 2
+  }
   timeout {}
   eof { exit 0 }
 }
