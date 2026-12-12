@@ -158,7 +158,7 @@ Không có giờ reset ⇒ Kindle chỉ hiện %. Bấm "Cập nhật Kindle nga
 
 ## Bước 4e – Mac tự gửi Claude usage (không cần mở Claude Code)
 
-Job launchd chạy **mỗi giờ khi Mac đang thức** + ngay khi đăng nhập / máy thức dậy: mở Claude Code ẩn, hỏi 1 câu rất ngắn
+Job launchd kiểm tra **10 phút / lần khi Mac đang thức**, lần gửi trước đã quá ~1 giờ thì mở Claude Code ẩn, hỏi 1 câu rất ngắn
 bằng Haiku ⇒ status line (Bước 4b, phải cài trước) gửi số lên Kindle. Tốn rất ít usage. Cài (Terminal, 1 lần):
 
 ```bash

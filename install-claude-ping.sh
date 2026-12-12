@@ -1,5 +1,5 @@
 #!/bin/bash
-# Cài job Mac gửi Claude usage lên Kindle: mỗi giờ + khi đăng nhập / máy thức dậy (launchd tự chạy bù lần lỡ khi máy ngủ).
+# Cài job Mac gửi Claude usage lên Kindle: khoảng mỗi giờ khi Mac thức; Mac vừa ngủ dậy thì trong ~10 phút.
 # Gỡ: launchctl bootout gui/$(id -u)/com.grindershop.kindle-claude-usage; rm ~/Library/LaunchAgents/com.grindershop.kindle-claude-usage.plist
 set -e
 RAW=https://raw.githubusercontent.com/hoangphong2104/kindle-dashboard/main
@@ -13,7 +13,7 @@ cat > "$P" <<PL
 <plist version="1.0"><dict>
   <key>Label</key><string>com.grindershop.kindle-claude-usage</string>
   <key>ProgramArguments</key><array><string>/bin/bash</string><string>$HOME/.claude/kindle-claude-ping.sh</string></array>
-  <key>StartInterval</key><integer>3600</integer>
+  <key>StartInterval</key><integer>600</integer>
   <key>RunAtLoad</key><true/>
   <key>StandardOutPath</key><string>/tmp/kindle-claude-ping.log</string>
   <key>StandardErrorPath</key><string>/tmp/kindle-claude-ping.log</string>

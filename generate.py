@@ -481,7 +481,9 @@ def draw_events(c, evs, bottom):
     rowh = int(54 * S)
     if c.y + int(40 * S) + rowh > bottom:   # không đủ chỗ cho tiêu đề + 1 dòng ⇒ bỏ khối (tránh đè lên câu cuối trang)
         return
-    c.label("Upcoming")
+    # Vẫn không đủ chỗ dù đã thu nhỏ ⇒ ghi rõ còn bao nhiêu lịch chưa hiện
+    fits = (bottom - c.y - int(34 * S)) // rowh
+    c.label("Upcoming", f"+{len(evs) - fits} more" if len(evs) > fits else None)
     if not evs:
         c.text(M, c.y, f"Nothing in the next {HORIZON_DAYS} days", font(28), fill=MID)
         c.y += rowh
@@ -661,6 +663,7 @@ def fmt_int(v):
 
 
 ZOOM_MAX = float(os.getenv("ZOOM_MAX", 1.4))   # phóng to tối đa khi ít thông tin
+ZOOM_MIN = 0.82                                  # thu nhỏ tối đa để hiện đủ lịch trong HORIZON_DAYS ngày
 FOOTER = 130                                     # phần câu tiếng Anh + "cập nhật" ở đáy (cỡ gốc)
 
 
@@ -710,8 +713,17 @@ def main():
         extra = max(0, spare // (c.rules + 1)) if spare > 0 else 0
         c = compose(snap, w, a, evs, mode, extra=extra)
     else:
-        c = compose(snap, w, a, evs, mode)
-    print(f"Phóng to ×{z:.2f}")
+        # Nhiều thông tin ⇒ thu nhỏ dần tới khi hiện đủ lịch (màn bán hàng giữ cỡ gốc, lịch thừa ghi "+N more")
+        while mode != "ban_hang" and z > ZOOM_MIN and c.y > H - int(FOOTER * S):
+            z = max(ZOOM_MIN, z - 0.02)
+            set_zoom(z)
+            c = compose(snap, w, a, evs, mode, bottom=NOLIMIT)
+        if c.y > H - int(FOOTER * S) and mode == "ban_hang":
+            z = 1.0
+            set_zoom(z)
+        spare = H - int(FOOTER * S) - c.y
+        c = compose(snap, w, a, evs, mode, extra=max(0, spare // (c.rules + 1)))
+    print(f"Phóng to ×{z:.2f} · lịch {HORIZON_DAYS} ngày tới: {len(evs)}")
 
     c.text(W - c.M, H - int(34 * S), f"updated {NOW:%H:%M}", font(20), fill=LIGHT, right=True)
     os.makedirs(os.path.dirname(OUT) or ".", exist_ok=True)
